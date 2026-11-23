@@ -329,6 +329,13 @@
             </div>`;
         }
 
+        // 私信也显示双方头像：发送者的头像由后端 selectOurMessage 带出，自己刚发的用本地缓存
+        const avatarName = mine ? (me.nickname || me.userId) : (current ? (current.name || m.fromUser) : m.fromUser);
+        const avatarSrc = m.senderAvatar || (mine && YT.myAvatar ? YT.myAvatar() : '') || '';
+        const avatarHtml = `<div class="pm-chat-avatar" onclick="location.href='profile.html?userId=${YT.esc(m.fromUser)}&name=${encodeURIComponent(avatarName)}'" title="查看 ${YT.esc(avatarName)} 的资料">
+            ${YT.avatarHtml(avatarName, avatarSrc)}
+        </div>`;
+
         return `
             <div class="pm-msg ${mine ? 'me' : ''}" data-msg-id="${YT.esc(msgId)}">
                 ${bodyHtml}
