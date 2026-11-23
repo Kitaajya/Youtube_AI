@@ -25,6 +25,11 @@
     $('#ch-av').textContent = String(name || userId).slice(0, 1).toUpperCase();
     document.title = (name || '频道') + ' - YouTube';
     if (isMine) $('#ch-upload').style.display = '';
+    // 自己的频道才给「账号与小号」入口（同手机号下的大号 / 小号管理）
+    if (isMine) {
+        const accBtn = $('#ch-accounts');
+        if (accBtn) accBtn.style.display = '';
+    }
     // 如果不是自己，显示私信按钮
     if (!isMine) {
         const pmBtn = $('#ch-pm');

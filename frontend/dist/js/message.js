@@ -513,6 +513,7 @@
         if (userId === me.userId) { YT.toast('不能和自己聊天'); return; }
 
         currentGroup = null;
+        msgs.classList.remove('group-mode'); /* 私信模式：还原默认样式 */
         ta.disabled = false;
         ta.placeholder = '写私信…（Enter 发送，Shift+Enter 换行）';
         sendBtn.disabled = false;
@@ -547,6 +548,7 @@
     async function openGroupChat(groupId, groupName) {
         current = null;
         currentGroup = { groupId, groupName };
+        msgs.classList.add('group-mode'); /* 群聊模式：启用微信样式 */
         if (bdayBar) bdayBar.style.display = 'none';
         ta.disabled = false;
         ta.placeholder = '发送群消息…（Enter 发送）';

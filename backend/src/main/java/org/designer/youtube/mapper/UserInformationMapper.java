@@ -255,21 +255,55 @@ public interface UserInformationMapper {
                             @Param("phone")    String phone);
 
     /**
+     * 用户名查重：表上 username 是全局唯一键（跨手机号也唯一），
+     * 且列的排序规则是 utf8mb4_0900_ai_ci（大小写不敏感），
+     * 所以这里用 `=` 比较与唯一键的判定口径一致。
+     */
+    @Select("""
+    SELECT COUNT(*) FROM user_information WHERE username = #{username}
+    """)
+    int countByUsername(@Param("username") String username);
+
+    /**
      * 删除小号：只能删小号，不能删大号；且必须同手机号，防止越权删别人账号
      * @return 1 成功；0 表示不存在 / 是大号 / 手机号不匹配
+     *
+     * 注意：旧写法用 JOIN 找大号，JOIN 条件写了 main.user_id = u.user_id，
+     * 又要求 u.user_id <> main.user_id，两个条件互相矛盾 —— 结果永远删 0 行。
+     * 这里改成「不等于（子查询取出的大号 id）」，大号 id 那层再套一个派生表，
+     * 绕开 MySQL「不能在 DELETE 的子查询里直接读同一张表」的限制。
      */
     @Delete("""
-    DELETE u FROM user_information u
-    JOIN (
-        SELECT user_id FROM user_information
-        WHERE phone = #{phone}
-        ORDER BY create_time ASC, user_id ASC
-        LIMIT 1
-    ) main ON main.user_id = u.user_id
-    WHERE u.user_id = #{userId}
-      AND u.phone = #{phone}
-      AND u.user_id <> main.user_id
+    DELETE FROM user_information
+    WHERE user_id = #{userId}
+      AND phone = #{phone}
+      AND user_id <> (
+          SELECT main_id FROM (
+              SELECT user_id AS main_id FROM user_information
+              WHERE phone = #{phone}
+              ORDER BY create_time ASC, user_id ASC
+              LIMIT 1
+          ) m
+      )
     """)
     int deleteSubAccount(@Param("userId") String userId, @Param("phone") String phone);
+
+    /**
+     * 查询某个账号所在手机号下的全部账号（大号在最前），供前端「账号与小号」页展示。
+     * 排序规则与「大号 = 最早创建」保持一致：create_time ASC, user_id ASC。
+     * 故意不查 password —— 密码不往前端带。
+     */
+    @Select("""
+    SELECT user_id AS userId,
+           username,
+           nickname,
+           avatar,
+           phone,
+           DATE_FORMAT(create_time, '%Y-%m-%d %H:%i') AS createTime
+    FROM user_information
+    WHERE phone = (SELECT u.phone FROM (SELECT phone FROM user_information WHERE user_id = #{userId}) u)
+    ORDER BY create_time ASC, user_id ASC
+    """)
+    List<Map<String,Object>> selectAccountsByUserId(@Param("userId") String userId);
 }
 

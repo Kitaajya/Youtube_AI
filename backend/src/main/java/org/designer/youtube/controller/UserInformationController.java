@@ -89,6 +89,16 @@ public class UserInformationController {
     }
 
     /**
+     * 用户名可用性检查：username 是全局唯一键，添加小号前先问一次，
+     * 避免用户填完整张表才被「用户名已存在」打回。
+     * @return 200 + 用户名可用；400 + 具体原因（已被占用 / 空用户名）
+     */
+    @GetMapping("/check/username")
+    public Result<Map<String, Object>> checkUsername(@RequestParam String username) {
+        return userInformationService.checkUsername(username);
+    }
+
+    /**
      * 修改昵称
      *
      **/
@@ -261,5 +271,16 @@ public class UserInformationController {
     @DeleteMapping("/delete/account")
     public Result<Map<String,Object>> deleteSubAccount(String userId,String phone){
         return userInformationService.deleteSubAccount(userId, phone);
+    }
+
+    /**
+     * @since 2026/11/21
+     * @author Conan Doyle
+     * @功能: 查询当前账号所在手机号下的全部账号（大号在最前），给「账号与小号」页做列表展示。
+     *        只读接口，返回里不含 password；前端拿到 userId 后再调删除接口，避免手动输手机号。
+     */
+    @GetMapping("/select/accounts")
+    public Result<Map<String,Object>> selectAccountsByUserId(@RequestParam String userId){
+        return userInformationService.selectAccountsByUserId(userId);
     }
 }

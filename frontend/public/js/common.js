@@ -758,6 +758,7 @@ const YT = (() => {
                         <div class="menu" id="yt-menu">
                             <div class="m-name">${esc(u.nickname)}<br><span style="color:var(--text-tertiary);font-size:12px;">ID: ${esc(u.userId)}</span></div>
                             <a href="profile.html">我的频道</a>
+                            <a href="accounts.html">账号与小号</a>
                             <a href="message.html">私信</a>
                             <a href="upload.html">上传视频</a>
                             <a href="dynamic.html">我的动态</a>

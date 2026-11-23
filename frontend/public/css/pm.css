@@ -87,19 +87,6 @@
     padding: 4px;
 }
 .pm-peer .p-del:hover { color: var(--danger); }
-
-/* 已屏蔽的会话：整行淡化 + 名字后标「已屏蔽」，避免以为对方从列表里消失了 */
-.pm-peer.blocked { opacity: .55; }
-.pm-peer.blocked .p-name::after {
-    content: '已屏蔽';
-    margin-left: 6px;
-    padding: 0 4px;
-    border-radius: 4px;
-    background: var(--danger);
-    color: #fff;
-    font-size: 10px;
-    vertical-align: middle;
-}
 .pm-empty-peers { padding: 20px 16px; font-size: 13px; color: var(--text-secondary); text-align: center; }
 
 /* ---------- 右栏 ---------- */
@@ -203,32 +190,6 @@
     object-fit: contain;
 }
 
-/* 右键消息菜单：添加他人表情 / 单方面软删除 / 撤回 */
-.pm-ctx-menu {
-    position: fixed;
-    z-index: 9999;
-    min-width: 190px;
-    padding: 6px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--surface);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, .28);
-}
-.pm-ctx-item {
-    display: block;
-    width: 100%;
-    padding: 8px 10px;
-    border: 0;
-    border-radius: 6px;
-    background: none;
-    color: var(--text);
-    font-size: 13px;
-    text-align: left;
-    cursor: pointer;
-}
-.pm-ctx-item:hover { background: var(--surface-2); }
-.pm-ctx-item.danger { color: var(--danger, #e33); }
-
 /* 表情选择面板 */
 .pm-emoji-panel {
     max-height: 220px;
@@ -238,25 +199,6 @@
     background: var(--surface);
 }
 .pm-emoji-cells { display: flex; flex-wrap: wrap; gap: 6px; }
-.pm-emoji-bar {
-    display: flex; align-items: center; justify-content: space-between;
-    margin-bottom: 8px; font-size: 13px; color: var(--text-secondary);
-}
-.pm-emoji-add {
-    border: 1px solid var(--border); background: var(--surface-2);
-    color: var(--text); border-radius: 999px; padding: 4px 12px;
-    font-size: 12px; cursor: pointer;
-}
-.pm-emoji-add:hover { border-color: var(--accent, #f00); }
-.pm-emoji-cell { position: relative; }
-.pm-emoji-del {
-    position: absolute; top: -5px; right: -5px;
-    width: 18px; height: 18px; line-height: 16px; text-align: center;
-    border: 1px solid var(--border); border-radius: 50%;
-    background: var(--surface); color: var(--text-secondary);
-    font-size: 14px; cursor: pointer; padding: 0;
-}
-.pm-emoji-del:hover { background: var(--danger, #e33); color: #fff; }
 .pm-emoji {
     width: 72px;
     height: 72px;
@@ -270,22 +212,7 @@
 .pm-emoji img { width: 100%; height: 100%; object-fit: contain; }
 .pm-empty-emoji { font-size: 13px; color: var(--text-secondary); text-align: center; padding: 12px; cursor: pointer; }
 
-/* 输入区工具按钮 */
-.pm-tools { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
-.pm-tool {
-    width: 40px;
-    height: 40px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--surface-2);
-    color: var(--text-secondary);
-    font-size: 17px;
-    line-height: 1;
-    cursor: pointer;
-}
-.pm-tool:hover { border-color: var(--focus-ring); color: var(--text-primary); }
-.pm-tool.on { border-color: var(--focus-ring); color: var(--text-primary); background: var(--surface-2); }
-.pm-tool:disabled { opacity: .5; cursor: not-allowed; }
+/* 输入区工具按钮（微信样式见下方“输入区”段） */
 
 /* 撤回提示 & 操作按钮 */
 .pm-msg.withdrawn { align-self: center; max-width: 100%; align-items: center; }
@@ -322,41 +249,87 @@
     margin: 6px 0;
 }
 
-/* 输入区 */
+/* 输入区（微信样式：一个整体容器，工具栏在底部一行） */
 .pm-input {
-    display: flex;
-    gap: 10px;
-    align-items: flex-end;
-    padding: 12px 16px;
+    padding: 10px 16px 14px;
     border-top: 1px solid var(--divider);
     background: var(--surface);
 }
-.pm-input textarea {
-    flex: 1;
-    resize: none;
-    min-height: 42px;
-    max-height: 120px;
-    padding: 10px 12px;
+.pm-input-box {
+    display: flex;
+    flex-direction: column;
     border: 1px solid var(--input-border);
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--input-bg);
+    padding: 8px 12px 8px;
+    transition: border-color .15s ease;
+}
+.pm-input-box:focus-within { border-color: var(--focus-ring); }
+.pm-input textarea {
+    display: block;
+    width: 100%;
+    resize: none;
+    min-height: 54px;
+    max-height: 140px;
+    padding: 0;
+    border: none;
+    outline: none;
+    background: transparent;
     color: var(--text-primary);
     font-size: 14px;
     font-family: inherit;
-    outline: none;
+    line-height: 1.5;
 }
-.pm-input textarea:focus { border-color: var(--focus-ring); box-shadow: 0 0 0 1px var(--focus-ring); }
 .pm-input textarea::placeholder { color: var(--text-tertiary); }
-.pm-input .btn { height: 42px; border-radius: 21px; padding: 0 22px; flex-shrink: 0; }
+.pm-input-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 6px;
+}
+/* 工具按钮：微信样式为底部一行线性小图标 */
+.pm-tools { display: flex; flex-direction: row; gap: 2px; }
+.pm-tool {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 0;
+}
+.pm-tool:hover { color: var(--text-primary); background: var(--surface-hover); }
+.pm-tool.on { color: var(--text-primary); background: var(--surface-2); }
+/* 发送按钮：微信样式为右下角灰色小圆角矩形 */
+.pm-send-btn {
+    height: 28px;
+    padding: 0 18px;
+    border: none;
+    border-radius: 4px;
+    background: #3f3f41;
+    color: #b9b9bd;
+    font-size: 13px;
+    line-height: 28px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background .15s ease, color .15s ease;
+}
+.pm-send-btn:hover { background: #4a4a4d; color: #ffffff; }
+[data-theme="light"] .pm-send-btn { background: #e2e2e4; color: #59595c; }
+[data-theme="light"] .pm-send-btn:hover { background: #d6d6d8; color: #1f1f22; }
 
-/* ---------- 群聊微信极简样式 ---------- */
+/* ---------- 群聊微信样式 ---------- */
 .pm-group-msg-wrap {
     display: flex;
     gap: 8px;
     align-items: flex-start;
     max-width: 75%;
     align-self: flex-start;
-    margin-bottom: 16px;
+    margin-bottom: 8px;
 }
 .pm-group-msg-wrap.me {
     align-self: flex-end;
@@ -370,7 +343,7 @@
 .pm-group-avatar .avatar {
     width: 36px;
     height: 36px;
-    border-radius: 6px;
+    border-radius: 4px; /* 微信头像：圆角方形 */
     background: var(--surface-3);
     color: var(--text-primary);
     display: flex;
@@ -403,8 +376,9 @@
     align-self: auto;
 }
 .pm-group-msg-body .bubble {
-    padding: 8px 12px;
-    border-radius: 8px;
+    position: relative; /* 供小尾巴定位 */
+    padding: 9px 13px;
+    border-radius: 5px;
     font-size: 14px;
     line-height: 1.5;
     white-space: pre-wrap;
@@ -413,14 +387,125 @@
     background: var(--surface-2);
     color: var(--text-primary);
     border: none;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    box-shadow: none;
 }
 .pm-group-msg-wrap.me .pm-group-msg-body .bubble {
     background: #95ec69; /* 自己的消息绿底 */
-    color: #000;
+    color: rgba(0,0,0,.9);
 }
 .pm-group-msg-body .m-time {
     display: none;
+}
+
+/* ===== Markdown 消息气泡：消除多余空白行 =====
+ * marked 输出的 <p> 自带默认 margin，且输出末尾带换行符，
+ * 叠加气泡的 pre-wrap 会导致每条消息下面多出一行空白。
+ * 这里统一归零段落边距、关闭 pre-wrap，改由 markdown 段落控制换行。 */
+.pm-msg .bubble.markdown-body {
+    white-space: normal;
+}
+.pm-msg .bubble.markdown-body > *:first-child { margin-top: 0; }
+.pm-msg .bubble.markdown-body > *:last-child { margin-bottom: 0; }
+.pm-msg .bubble.markdown-body p { margin: 0; }
+.pm-msg .bubble.markdown-body p + p,
+.pm-msg .bubble.markdown-body ul,
+.pm-msg .bubble.markdown-body ol,
+.pm-msg .bubble.markdown-body pre,
+.pm-msg .bubble.markdown-body blockquote { margin-top: 0; margin-bottom: 8px; }
+.pm-msg .bubble.markdown-body ul,
+.pm-msg .bubble.markdown-body ol { padding-left: 20px; }
+.pm-msg .bubble.markdown-body pre {
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: rgba(127,127,127,.15);
+    overflow-x: auto;
+}
+.pm-msg .bubble.markdown-body pre code { background: none; padding: 0; }
+.pm-msg .bubble.markdown-body code {
+    padding: 1px 4px;
+    border-radius: 3px;
+    background: rgba(127,127,127,.18);
+    font-size: 13px;
+}
+
+/* ===== 微信配色（group-mode 类由 JS 在打开群聊时加到 .pm-msgs 上）===== */
+/* 聊天区背景：深色 #1E1E1F / 浅色 #F5F5F5，与微信一致 */
+.pm-msgs.group-mode { gap: 8px; }
+[data-theme="dark"] .pm-msgs.group-mode { background: #1e1e1f; }
+[data-theme="light"] .pm-msgs.group-mode { background: #f5f5f5; }
+
+/* 居中时间：微信样式为无底色纯灰色文字 */
+.pm-msgs.group-mode .pm-day {
+    background: none;
+    padding: 3px 10px;
+    margin: 8px 0 2px;
+}
+[data-theme="dark"] .pm-msgs.group-mode .pm-day { color: #7b7b80; }
+[data-theme="light"] .pm-msgs.group-mode .pm-day { color: #b2b2b2; }
+
+/* 昵称颜色：深色 #7B7B80 / 浅色 #B2B2B2 */
+[data-theme="dark"] .pm-msgs.group-mode .pm-group-name { color: #7b7b80; }
+[data-theme="light"] .pm-msgs.group-mode .pm-group-name { color: #b2b2b2; }
+/* 自己的消息不显示昵称（与微信一致） */
+.pm-msgs.group-mode .pm-group-msg-wrap.me .pm-group-name { display: none; }
+
+/* 他人气泡：深色 #2F2F30 / 浅色 #FFF */
+.pm-msgs.group-mode .pm-group-msg-body .bubble {
+    background: #ffffff;
+    color: rgba(0,0,0,.9);
+}
+[data-theme="dark"] .pm-msgs.group-mode .pm-group-msg-body .bubble {
+    background: #2f2f30;
+    color: #e1e1e5;
+}
+/* 自己气泡：深色 #35D28D / 浅色 #95EC69 */
+.pm-msgs.group-mode .pm-group-msg-wrap.me .pm-group-msg-body .bubble {
+    background: #95ec69;
+    color: rgba(0,0,0,.9);
+}
+[data-theme="dark"] .pm-msgs.group-mode .pm-group-msg-wrap.me .pm-group-msg-body .bubble {
+    background: #35d28d;
+    color: #161616;
+}
+
+/* 微信小尾巴：指向头像的小三角 */
+.pm-msgs.group-mode .pm-group-msg-body .bubble::before,
+.pm-msgs.group-mode .pm-group-msg-body .bubble::after {
+    content: '';
+    position: absolute;
+    top: 12px;
+    width: 0;
+    height: 0;
+    border: 5px solid transparent;
+}
+/* 他人消息：尾巴在左侧指向头像 */
+.pm-msgs.group-mode .pm-group-msg-body .bubble::before {
+    left: -9px;
+    border-right-color: #ffffff;
+}
+[data-theme="dark"] .pm-msgs.group-mode .pm-group-msg-body .bubble::before {
+    border-right-color: #2f2f30;
+}
+/* 自己消息：尾巴在右侧指向头像 */
+.pm-msgs.group-mode .pm-group-msg-wrap.me .pm-group-msg-body .bubble::after {
+    right: -9px;
+    border-left-color: #95ec69;
+}
+[data-theme="dark"] .pm-msgs.group-mode .pm-group-msg-wrap.me .pm-group-msg-body .bubble::after {
+    border-left-color: #35d28d;
+}
+/* 表情大图 / 生日气泡 / 撤回提示：不带尾巴 */
+.pm-msgs.group-mode .pm-group-msg-body .bubble.emoji::before,
+.pm-msgs.group-mode .pm-group-msg-body .bubble.emoji::after,
+.pm-msgs.group-mode .pm-group-msg-body .bubble.bday-bubble::before,
+.pm-msgs.group-mode .pm-group-msg-body .bubble.bday-bubble::after,
+.pm-msgs.group-mode .pm-group-msg-body .pm-msg.withdrawn .bubble::before,
+.pm-msgs.group-mode .pm-group-msg-body .pm-msg.withdrawn .bubble::after {
+    display: none;
+}
+/* 自己发的图片/视频：微信样式不加绿色底 */
+.pm-msgs.group-mode .pm-group-msg-wrap.me .bubble.media {
+    background: transparent;
 }
 
 /* 锁定的按钮置灰 */
@@ -514,25 +599,13 @@
 @keyframes pm-confetti-fall {
     to { transform: translateY(106vh) rotate(720deg); opacity: .85; }
 }
-
-
-/* ---------- 群聊消息操作按钮（撤回） ---------- */
-/* 群消息的 .pm-msg 外层多套了一层 .pm-group-msg-wrap，
-   私信的 .pm-msg:hover 规则覆盖不到，这里单独补 hover 触发 */
-.pm-group-msg-wrap .pm-msg {
-    position: relative;
+/* ===== 私信屏蔽样式 ===== */
+.pm-peer.blocked .p-name {
+    color: var(--text-tertiary);
+    text-decoration: line-through;
 }
-.pm-group-msg-wrap .m-ops {
-    visibility: hidden;
-    display: flex;
-    gap: 6px;
-    padding: 0 4px;
-}
-.pm-group-msg-wrap:hover .m-ops {
-    visibility: visible;
-}
-
-/* 自己的群消息：按钮在气泡左侧（因为 body 是 align-items:flex-end，气泡在右） */
-.pm-group-msg-wrap.me .pm-group-msg-body .m-ops {
-    justify-content: flex-end;
+.pm-peer.blocked .p-sub::before {
+    content: '⛔ 已屏蔽 · ';
+    color: var(--danger);
+    font-weight: 500;
 }

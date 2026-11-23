@@ -291,10 +291,26 @@ public class UserInformationService {
             int k=userInformationMapper.addTheOtherAccounts(userId, username, password, nickname, email, phone);
             if(k!=0) return Result.success("添加成功！",Map.of("phone",phone,"userId",userId));
         }catch (DuplicateKeyException esq){
-            return Result.success("你已经添加过一次了！",Map.of("phone",phone,"userId",userId));
+            // 唯一键只有 username（全局唯一、大小写不敏感）和主键 user_id。
+            // 13 位随机 userId 撞车概率可忽略，所以这里基本就是「用户名已存在」，
+            // 且很可能就是他自己的大号/小号 —— 直接把话说清楚，别让用户改十遍用户名。
+            return Result.fail("用户名「" + username + "」已经被占用了（可能就是你的大号或另一个小号），小号必须用一个全新的用户名");
         }
-        return Result.fail("添加失败！");
+        // 走到这里说明 INSERT ... WHERE COUNT(*) < 6 没命中任何行 = 名额已满
+        return Result.fail("添加失败：同一个手机号最多绑定 6 个账号（1 个大号 + 5 个小号）");
     }
+    /**
+     * 用户名可用性检查（给「添加小号」表单做提交前预检）。
+     * username 是全局唯一键，跨手机号也不能重名，所以这里不带 phone 条件。
+     */
+    public Result<Map<String,Object>> checkUsername(String username){
+        if(username==null || username.isBlank()) return Result.fail("用户名不能为空！");
+        String name = username.trim();
+        if(userInformationMapper.countByUsername(name)>0)
+            return Result.fail("用户名「" + name + "」已经被占用了，换一个试试");
+        return Result.success("用户名可用！", Map.of("username", name));
+    }
+
     /**
      * 删除小号：只能删小号，不能删大号；且必须同手机号，防止越权删别人账号
      * @return 1 成功；0 表示不存在 / 是大号 / 手机号不匹配
@@ -306,6 +322,30 @@ public class UserInformationService {
         }catch (DuplicateKeyException esq){
             return Result.success("你已经删除过一次了！",Map.of("userId",userId,"phone",phone));
         }
-        return Result.fail("删除失败或账号不存在");
+        return Result.fail("删除失败：只能删除同一手机号下的小号，大号不能删除（也可能是该账号已不存在）");
+    }
+
+    /**
+     * 查询某个账号所在手机号下的全部账号（大号在最前），供前端「账号与小号」页使用。
+     * 返回值里 extra 附带 count / max / mainUserId / phone，前端一次请求就能画完整页。
+     * 供前端展示和删除按钮使用，不含密码。
+     */
+    public Result<Map<String,Object>> selectAccountsByUserId(String userId){
+        List<Map<String,Object>> accounts = userInformationMapper.selectAccountsByUserId(userId);
+        if(accounts==null || accounts.isEmpty()) return Result.fail("账号不存在！");
+
+        // 取第一条（最早的）作为大号；列表只有一条时它自己就是大号
+        Map<String,Object> first = accounts.get(0);
+        Object mainUserId = first.get("userId");
+        if(mainUserId==null) mainUserId = first.get("user_id");
+        Object phone = first.get("phone");
+
+        Map<String,Object> data = new HashMap<>();
+        data.put("accounts", accounts);
+        data.put("count", accounts.size());
+        data.put("max", 6);
+        data.put("mainUserId", mainUserId);
+        data.put("phone", phone);
+        return Result.success("查询成功！", data);
     }
 }
