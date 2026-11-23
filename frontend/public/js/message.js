@@ -286,7 +286,7 @@
             bodyHtml = `<div class="bubble file">
                 <a class="pm-file-link" href="${YT.mediaUrl(mediaFile)}" download="${YT.esc(fileName)}" title="点击下载 ${YT.esc(fileName)}">
                     <span class="pm-file-ic">W</span>
-                    <span class="pm-file-meta"><b>${YT.esc(fileName)}</b><small>Word 文档 · 点击下载</small></span>
+                    <span class="pm-file-name">${YT.esc(fileName)}</span>
                     <span class="pm-file-dl">↓</span>
                 </a>
             </div>`;
