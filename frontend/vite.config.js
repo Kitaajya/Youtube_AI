@@ -60,7 +60,8 @@ export default defineConfig(({ mode }) => {
         publicDir: 'public',
 
         server: {
-            host: '127.0.0.1',
+            //allowedHosts: ['23b7516b.r16.vip.cpolar.cn'],
+            host: '0.0.0.0', // 监听所有网络接口，避免 localhost / 127.0.0.1 解析歧义
             port: 5173,
             strictPort: false,
             proxy: {
@@ -72,7 +73,7 @@ export default defineConfig(({ mode }) => {
         },
 
         preview: {
-            host: '127.0.0.1',
+            host: '0.0.0.0', // 与 dev server 保持一致
             port: 4173,
             proxy: {
                 '/api': apiProxy,

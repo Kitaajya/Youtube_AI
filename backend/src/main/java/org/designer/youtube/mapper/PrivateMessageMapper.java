@@ -113,7 +113,7 @@ public interface PrivateMessageMapper {
     //私信功能要求不仅仅是可以互相发送文字，还可以发送视频与图片
     @Insert("""
     INSERT INTO private_message(msg_id, from_user, to_user, contents, is_read, msg_type, media_path)
-    VALUES(#{msgId}, #{fromUser}, #{toUser}, '', 0, #{msgType}, #{mediaPath})
+    VALUES(#{msgId}, #{fromUser}, #{toUser}, #{contents}, 0, #{msgType}, #{mediaPath})
     """)
     int sendPictureOrVideo(PrivateMessage privateMessage);
     //发送表情包（msgType固定emoji，mediaPath存emoji_item里的 file_name）

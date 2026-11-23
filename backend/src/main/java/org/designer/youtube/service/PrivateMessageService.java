@@ -177,26 +177,35 @@ public class PrivateMessageService {
         String ext = mediaPath.contains(".")
                 ? mediaPath.substring(mediaPath.lastIndexOf('.') + 1).toLowerCase()
                 : "";
-        // 允许落盘的媒体扩展名白名单（含语音常用容器），不在表内直接拒收
+        // 允许落盘的媒体扩展名白名单（含语音常用容器与 Word 文档），不在表内直接拒收
         boolean allowedExt = List.of("jpg","jpeg","png","gif","webp","bmp",
-                        "mp4","webm","mov","m4v","mp3","wav","ogg","m4a").contains(ext);
+                        "mp4","webm","mov","m4v","mp3","wav","ogg","m4a",
+                        "doc","docx").contains(ext);
         if (!allowedExt) return Result.fail("不支持的媒体类型：" + ext);   // 防乱上传
 
         // webm/ogg 既可能是视频也可能是语音，只靠扩展名分不开。
-        // 因此优先采信前端显式传来的 msgType（限 image/video/voice），
+        // 因此优先采信前端显式传来的 msgType（限 image/video/voice/word），
         // 前端没传或不合法时，再回退到按扩展名推断。
         String frontType = privateMessage.getMsgType();
-        if (frontType != null && List.of("image","video","voice").contains(frontType)) {
+        if (frontType != null && List.of("image","video","voice","word").contains(frontType)) {
             privateMessage.setMsgType(frontType);
         } else if (List.of("jpg","jpeg","png","gif","webp","bmp").contains(ext)) {
             privateMessage.setMsgType("image");
         } else if (List.of("mp4","webm","mov","m4v").contains(ext)) {
             privateMessage.setMsgType("video");
+        } else if (List.of("doc","docx").contains(ext)) {
+            privateMessage.setMsgType("word");
         } else {
             privateMessage.setMsgType("voice");
         }
 
-        privateMessage.setContents("");
+        // Word 附件把原始文件名留在 contents 里，前端据此显示文件名并提供下载；其他媒体清空
+        if ("word".equals(privateMessage.getMsgType())) {
+            String name = privateMessage.getContents();
+            if (name != null && name.length() > 500) privateMessage.setContents(name.substring(0, 500));
+        } else {
+            privateMessage.setContents("");
+        }
         RandomlyCreateID id = new RandomlyCreateID();
         privateMessage.setMsgId(id.createId());
         privateMessage.setIsRead(0);

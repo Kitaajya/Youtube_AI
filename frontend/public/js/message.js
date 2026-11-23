@@ -13,6 +13,7 @@
     const ta = $('#pm-content'), sendBtn = $('#pm-send');
     const picBtn = $('#pm-pic-btn'), videoBtn = $('#pm-video-btn');
     const picInput = $('#pm-pic-input'), videoInput = $('#pm-video-input');
+    const wordBtn = $('#pm-word-btn'), wordInput = $('#pm-word-input');
     const emojiBtn = $('#pm-emoji-btn'), emojiPanel = $('#pm-emoji-panel');
     const bdayBar = $('#pm-bday-bar'), bdayBtn = $('#pm-bday-btn');
     const groupsBox = $('#pm-groups');
@@ -272,13 +273,23 @@
         const mtype = String(m.msgType || 'text').toLowerCase();
         const mediaFile = String(m.mediaPath || '');
         if (withdrawn) {
-            bodyHtml = `<div class="bubble">${mine ? '你撤回了一条消息' : '对方撤回了一条消息'}</div>`;
+            bodyHtml = `<div class="bubble withdrawn-tip">${mine ? '你撤回了一条消息' : '对方撤回了一条消息'}</div>`;
         } else if (mtype === 'emoji' && mediaFile) {
             bodyHtml = `<div class="bubble emoji"><img src="${emojiSrc(mediaFile)}" alt="" loading="lazy"></div>`;
         } else if (mtype === 'image' && mediaFile) {
             bodyHtml = `<div class="bubble media"><img src="${YT.mediaUrl(mediaFile)}" alt="" loading="lazy"></div>`;
         } else if (mtype === 'video' && mediaFile) {
             bodyHtml = `<div class="bubble media"><video controls preload="metadata" playsinline src="${YT.mediaUrl(mediaFile)}"></video></div>`;
+        } else if ((mtype === 'word' || mtype === 'doc') && mediaFile) {
+            // Word 附件：contents 里存的是原始文件名，点击气泡直接下载
+            const fileName = String(m.contents || 'Word 文档');
+            bodyHtml = `<div class="bubble file">
+                <a class="pm-file-link" href="${YT.mediaUrl(mediaFile)}" download="${YT.esc(fileName)}" title="点击下载 ${YT.esc(fileName)}">
+                    <span class="pm-file-ic">W</span>
+                    <span class="pm-file-meta"><b>${YT.esc(fileName)}</b><small>Word 文档 · 点击下载</small></span>
+                    <span class="pm-file-dl">↓</span>
+                </a>
+            </div>`;
         } else if (mtype === 'birthday') {
             bodyHtml = bdayBubbleHtml();
         } else {
@@ -289,27 +300,30 @@
             bodyHtml = `<div class="bubble markdown-body">${parsedHtml}</div>`;
         }
 
+        // 操作按钮：私信只能操作自己发的；群聊里撤回限本人+时限，删除是"仅自己视图"的软删除，谁都能删
         let ops = '';
-        if (mine && !isGroup && !withdrawn) {
+        if ((mine || isGroup) && !withdrawn) {
             const created = new Date(String(m.createTime).replace(' ', 'T')).getTime();
             const fresh = !isNaN(created) && (Date.now() - created) / 1000 <= WITHDRAW_LIMIT_S;
             ops = '<div class="m-ops">'
-                + (fresh ? `<button class="m-op" data-withdraw="${YT.esc(msgId)}">撤回</button>` : '')
+                + (mine && fresh ? `<button class="m-op" data-withdraw="${YT.esc(msgId)}">撤回</button>` : '')
                 + `<button class="m-op" data-del="${YT.esc(msgId)}">删除</button>`
                 + '</div>';
         }
 
         if (isGroup) {
+            // 头像：优先用群成员真实头像（后端 selectGroupMessage 已带出 senderAvatar），没有才退回首字母
             const avatarHtml = `<div class="pm-group-avatar" onclick="location.href='profile.html?userId=${YT.esc(m.fromUser)}&name=${encodeURIComponent(who)}'" title="查看 ${YT.esc(who)} 的资料">
-                <span class="avatar">${YT.esc(who.slice(0, 1).toUpperCase())}</span>
+                ${YT.avatarHtml(who, m.senderAvatar)}
             </div>`;
             return `
             <div class="pm-group-msg-wrap ${mine ? 'me' : ''}" data-msg-id="${YT.esc(msgId)}">
                 ${avatarHtml}
                 <div class="pm-group-msg-body">
                     <span class="pm-group-name">${YT.esc(who)}</span>
-                    <div class="pm-msg ${mine ? 'me' : ''}">
+                    <div class="pm-msg ${mine ? 'me' : ''} ${withdrawn ? 'withdrawn' : ''}">
                         ${bodyHtml}
+                        ${ops}
                     </div>
                 </div>
             </div>`;
@@ -399,6 +413,7 @@
         const t = String(m.msgType || 'text').toLowerCase();
         if (t === 'image') return '[图片]';
         if (t === 'video') return '[视频]';
+        if (t === 'word' || t === 'doc') return '[Word文档] ' + String(m.contents || '').slice(0, 20);
         if (t === 'emoji') return '[表情]';
         if (t === 'birthday') return '[生日祝福]';
         return String(m.contents || '').slice(0, 30);
@@ -520,6 +535,7 @@
         emojiBtn.disabled = false;
         picBtn.disabled = false;
         videoBtn.disabled = false;
+        if (wordBtn) wordBtn.disabled = false;
 
         current = { userId, name: name || '' };
         if (bdayBar) bdayBar.style.display = 'none';
@@ -556,12 +572,14 @@
         emojiBtn.disabled = false;
         picBtn.disabled = false;
         videoBtn.disabled = false;
+        // Word 附件目前只在私信里开放（群聊消息表不支持该类型）
+        if (wordBtn) wordBtn.disabled = true;
         toggleEmojiPanel(true);
         renderHead(); renderPeers(); renderMyGroups();
 
         msgs.innerHTML = '<div class="empty">加载群聊消息…</div>';
         try {
-            const r = await YT.api.get('/api/private_message/select/group/message', { groupId });
+            const r = await YT.api.get('/api/private_message/select/group/message', { groupId, me: me.userId });
             const list = Array.isArray(r.data) ? r.data : [];
             const normList = list.map(m => ({
                 msgId: YT.pick(m, 'msg_id'),
@@ -571,6 +589,8 @@
                 msgType: YT.pick(m, 'msg_type') || 'text',
                 mediaPath: YT.pick(m, 'media_path'),
                 createTime: YT.pick(m, 'create_time'),
+                isWithdrawn: Number(YT.pick(m, 'isWithdrawn', 'is_withdrawn') || 0),
+                senderAvatar: YT.pick(m, 'senderAvatar', 'sender_avatar'),
                 senderName: YT.pick(m, 'senderName', 'sender_name') || (YT.pick(m, 'from_user') === 'AI_BOT' ? 'DeepSeek 助手' : '群友')
             }));
 
@@ -646,10 +666,11 @@
 
             const mediaPath = r.data.mediaPath;
 
-            // 判断是图片还是视频（根据文件扩展名）
+            // 根据扩展名区分图片 / 视频 / Word 附件
             const ext = file.name.split('.').pop().toLowerCase();
             const isVideo = ['mp4', 'webm', 'mov', 'm4v'].includes(ext);
-            const msgType = isVideo ? 'video' : 'image';
+            const isWord = ['doc', 'docx'].includes(ext);
+            const msgType = isWord ? 'word' : (isVideo ? 'video' : 'image');
 
             // 这里发送入库的请求，也可以用 FormData 直接发给后端 @ModelAttribute
             const targetForm = new FormData();
@@ -662,6 +683,9 @@
             } else {
                 targetForm.append('toUser', current.userId);
                 targetForm.append('mediaPath', mediaPath);
+                targetForm.append('msgType', msgType);
+                // Word 文档把原始文件名交给后端存进 contents，用于气泡展示和下载
+                targetForm.append('contents', isWord ? file.name : '');
             }
 
             // 🟢 入库接口：群聊用 add/group/message，私聊用 send/picture/video
@@ -678,10 +702,11 @@
                 msgId: String((res.data && res.data.msgId) || YT.randId()),
                 fromUser: me.userId,
                 toUser: currentGroup ? currentGroup.groupId : current.userId,
-                contents: '',
+                contents: isWord ? file.name : '',
                 msgType: msgType,
                 mediaPath,
                 createTime: localNow(),
+                senderAvatar: YT.myAvatar ? YT.myAvatar() : '',
                 senderName: me.nickname || me.userId
             };
 
@@ -736,6 +761,7 @@
                 msgType: 'emoji',
                 mediaPath: fileName,
                 createTime: localNow(),
+                senderAvatar: YT.myAvatar ? YT.myAvatar() : '',
                 senderName: me.nickname || me.userId
             };
 
@@ -783,6 +809,7 @@
                     contents: content,
                     msgType: 'text',
                     createTime: localNow(),
+                    senderAvatar: YT.myAvatar ? YT.myAvatar() : '',
                     senderName: me.nickname || me.userId
                 };
 
@@ -866,8 +893,11 @@
     }
     // ---------- 撤回 / 删除 ----------
     async function doWithdraw(msgId, node) {
+        const inGroup = !!currentGroup;
         try {
-            const r = await YT.api.post('/api/private_message/withdraw/private/message', {
+            const r = await YT.api.post(inGroup
+                ? '/api/private_message/withdraw/private/group/message'
+                : '/api/private_message/withdraw/private/message', {
                 msgId,
                 userId: me.userId,
                 timeWithdraw: WITHDRAW_LIMIT_S
@@ -878,17 +908,23 @@
             if (idx >= 0) curList[idx].isWithdrawn = 1;
             if (node) {
                 const bubble = node.querySelector('.bubble');
-                if (bubble) bubble.innerHTML = '<span style=\"opacity:.8;\">消息已撤回</span>';
+                if (bubble) {
+                    bubble.className = 'bubble withdrawn-tip';
+                    bubble.textContent = '消息已撤回';
+                }
             }
-            renderMsgs(curList, !!currentGroup);
+            renderMsgs(curList, inGroup);
         } catch (e) {
             YT.toast('撤回失败：' + e.message);
         }
     }
 
     async function doDeleteFromMySide(msgId, node) {
+        const inGroup = !!currentGroup;
         try {
-            const r = await YT.api.post('/api/private_message/delete/private/message', {
+            const r = await YT.api.post(inGroup
+                ? '/api/private_message/delete/group/message'
+                : '/api/private_message/delete/private/message', {
                 msgId,
                 userId: me.userId
             });
@@ -1098,35 +1134,20 @@
 
         if (currentGroup) {
             try {
-
-
-                // 在 pollOnce 内部处理群消息时：
-                const lastMsg = normList[normList.length - 1];
-                if (lastMsg && String(lastMsg.fromUser) !== me.userId) {
-                    // 如果当前没有打开这个群，增加未读数
-                    const readTime = getGroupReadTime(peerId); // 上次已读时间
-                    const lastTimeStr = lastMsg.createTime.replace(' ', 'T');
-                    const lastTime = new Date(lastTimeStr).getTime();
-
-                    if (lastTime > readTime) {
-                        const currentUnread = getGroupUnread(peerId);
-                        setGroupUnread(peerId, currentUnread + 1);
-                        renderMyGroups(); // 重新渲染左侧列表显示红点
-                    }
-                }
-
-
                 const peerId = currentGroup.groupId;
-                const r = await YT.api.get('/api/private_message/select/group/message', { groupId: peerId });
+                const r = await YT.api.get('/api/private_message/select/group/message', { groupId: peerId, me: me.userId });
                 const list = Array.isArray(r.data) ? r.data : [];
                 const normList = list.map(m => ({
                     msgId: YT.pick(m, 'msg_id'), fromUser: YT.pick(m, 'from_user'), toUser: peerId,
                     contents: YT.pick(m, 'contents'), msgType: YT.pick(m, 'msg_type') || 'text',
                     mediaPath: YT.pick(m, 'media_path'), createTime: YT.pick(m, 'create_time'),
+                    isWithdrawn: Number(YT.pick(m, 'isWithdrawn', 'is_withdrawn') || 0),
+                    senderAvatar: YT.pick(m, 'senderAvatar', 'sender_avatar'),
                     senderName: YT.pick(m, 'senderName', 'sender_name') || (YT.pick(m, 'from_user') === 'AI_BOT' ? 'DeepSeek 助手' : '群友')
                 }));
 
-                const sig = normList.length + '|' + (normList.length ? normList[normList.length - 1].msgId : '');
+                const sig = normList.length + '|' + (normList.length ? normList[normList.length - 1].msgId : '')
+                    + '|' + normList.filter(m => m.isWithdrawn).length;
 
                 if (sig !== lastGroupChatSig) {
                     const existingIds = new Set(curList.map(x => x.msgId));
@@ -1152,6 +1173,15 @@
                         });
 
                         curList.push(...newMsgs);
+                    } else {
+                        // 没有新消息，但别人撤回了消息：把受影响的气泡就地重绘成"已撤回"
+                        for (const m of normList) {
+                            const old = curList.find(x => String(x.msgId) === String(m.msgId));
+                            if (!old || !!old.isWithdrawn === !!m.isWithdrawn) continue;
+                            Object.assign(old, m);
+                            const node = msgs.querySelector('[data-msg-id="' + String(m.msgId).replace(/"/g, '\\"') + '"]');
+                            if (node) node.outerHTML = msgHtml(m, true);
+                        }
                     }
 
                     lastGroupChatSig = sig;
@@ -1246,9 +1276,9 @@
     // ---------- 事件绑定 ----------
     msgs.addEventListener('click', e => {
         const w = e.target.closest('[data-withdraw]');
-        if (w) { doWithdraw(w.dataset.withdraw, w.closest('.pm-msg')); return; }
+        if (w) { doWithdraw(w.dataset.withdraw, w.closest('[data-msg-id]')); return; }
         const d = e.target.closest('[data-del]');
-        if (d) { doDeleteFromMySide(d.dataset.del, d.closest('.pm-msg')); }
+        if (d) { doDeleteFromMySide(d.dataset.del, d.closest('[data-msg-id]')); }
     });
 
     ta.addEventListener('keydown', e => {
@@ -1270,6 +1300,19 @@
         videoInput.value = '';
         if (f) sendMedia(f);
     });
+
+    // Word 文档附件（仅私信；群聊里按钮置灰）
+    if (wordBtn && wordInput) {
+        wordBtn.addEventListener('click', () => { wordInput.value = ''; wordInput.click(); });
+        wordInput.addEventListener('change', () => {
+            const f = wordInput.files[0];
+            wordInput.value = '';
+            if (!f) return;
+            if (!/\.(doc|docx)$/i.test(f.name)) { YT.toast('只支持 doc / docx 文档'); return; }
+            if (f.size > 100 * 1024 * 1024) { YT.toast('文档不能超过 100MB'); return; }
+            sendMedia(f);
+        });
+    }
 
     emojiBtn.addEventListener('click', () => { toggleEmojiPanel(); });
     emojiPanel.addEventListener('click', e => {
