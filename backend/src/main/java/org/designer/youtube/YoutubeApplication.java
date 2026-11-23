@@ -10,6 +10,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
  *
  * @author Kitaajya/Conan Doyle
  *
+ * <a href="github.com/Kitaajya">附带|我的网站</a>
+ *
+ *
  * @since 2026/11/02/10:20,前后端分离
  *
  *
