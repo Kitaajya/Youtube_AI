@@ -15,7 +15,8 @@ The project covers a complete set of modules including AI Q&A, video upload/play
 ## 🖼️ Interface Preview
 
 <h1>🐳 DeepSeek AI Assistant</h1>
-<img width="100%" src="https://github.com/user-attachments/assets/3b2a585b-672f-434d-a1f8-f6b17af81ac3" alt="DeepSeek AI Style" />
+<img width="636" height="996" alt="image" src="https://github.com/user-attachments/assets/8de99ffc-843f-4adb-8411-4489af95bdbc" />
+
 
 <h1>🐳 DeepSeek Network Comment Police: Automatically screening and deleting violating comments</h1>
 <h1>Showcasing Violating Comments</h1>
