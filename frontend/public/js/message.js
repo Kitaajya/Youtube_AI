@@ -337,10 +337,15 @@
         </div>`;
 
         return `
-            <div class="pm-msg ${mine ? 'me' : ''}" data-msg-id="${YT.esc(msgId)}">
-                ${bodyHtml}
-                <span class="m-time">${YT.esc(who)} · ${YT.esc(time)}</span>
-                ${ops}
+            <div class="pm-chat-row ${mine ? 'me' : ''}">
+                ${avatarHtml}
+                <div class="pm-chat-body">
+                    <div class="pm-msg ${mine ? 'me' : ''}" data-msg-id="${YT.esc(msgId)}">
+                        ${bodyHtml}
+                        <span class="m-time">${YT.esc(who)} · ${YT.esc(time)}</span>
+                        ${ops}
+                    </div>
+                </div>
             </div>`;
     }
 
