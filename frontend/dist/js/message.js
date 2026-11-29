@@ -286,7 +286,7 @@
             bodyHtml = `<div class="bubble file">
                 <a class="pm-file-link" href="${YT.mediaUrl(mediaFile)}" download="${YT.esc(fileName)}" title="点击下载 ${YT.esc(fileName)}">
                     <span class="pm-file-ic">W</span>
-                    <span class="pm-file-meta"><b>${YT.esc(fileName)}</b><small>Word 文档 · 点击下载</small></span>
+                    <span class="pm-file-name">${YT.esc(fileName)}</span>
                     <span class="pm-file-dl">↓</span>
                 </a>
             </div>`;
@@ -329,11 +329,23 @@
             </div>`;
         }
 
+        // 私信也显示双方头像：发送者的头像由后端 selectOurMessage 带出，自己刚发的用本地缓存
+        const avatarName = mine ? (me.nickname || me.userId) : (current ? (current.name || m.fromUser) : m.fromUser);
+        const avatarSrc = m.senderAvatar || (mine && YT.myAvatar ? YT.myAvatar() : '') || '';
+        const avatarHtml = `<div class="pm-chat-avatar" onclick="location.href='profile.html?userId=${YT.esc(m.fromUser)}&name=${encodeURIComponent(avatarName)}'" title="查看 ${YT.esc(avatarName)} 的资料">
+            ${YT.avatarHtml(avatarName, avatarSrc)}
+        </div>`;
+
         return `
-            <div class="pm-msg ${mine ? 'me' : ''}" data-msg-id="${YT.esc(msgId)}">
-                ${bodyHtml}
-                <span class="m-time">${YT.esc(who)} · ${YT.esc(time)}</span>
-                ${ops}
+            <div class="pm-chat-row ${mine ? 'me' : ''}">
+                ${avatarHtml}
+                <div class="pm-chat-body">
+                    <div class="pm-msg ${mine ? 'me' : ''}" data-msg-id="${YT.esc(msgId)}">
+                        ${bodyHtml}
+                        <span class="m-time">${YT.esc(who)} · ${YT.esc(time)}</span>
+                        ${ops}
+                    </div>
+                </div>
             </div>`;
     }
 

@@ -33,6 +33,7 @@ public class PrivateMessage {
     private LocalDateTime createTime;
 
 
-    private String msgType;    // text / image / video
-    private String mediaPath;  // 图片/视频文件名，text 为 null
+    private String msgType;    // text / image / video / word
+    private String mediaPath;  // 图片/视频/文档文件名，text 为 null
+    private String senderAvatar; // 发送者头像，仅查询时带出，私信头像展示用（不入库）
 }

@@ -10,17 +10,19 @@ public interface PrivateMessageMapper {
 
     // 展示我和某人的完整对话，双向，按时间正序
     @Select("""
-    SELECT msg_id       AS msgId,
-           from_user    AS fromUser,
-           to_user      AS toUser,
-           contents,
-           is_read      AS isRead,
-           is_withdrawn AS isWithdrawn,
-           from_deleted AS fromDeleted,
-           msg_type     AS msgType,
-           media_path   AS mediaPath,
-           create_time  AS createTime
+    SELECT pm0.msg_id       AS msgId,
+           pm0.from_user    AS fromUser,
+           pm0.to_user      AS toUser,
+           pm0.contents,
+           pm0.is_read      AS isRead,
+           pm0.is_withdrawn AS isWithdrawn,
+           pm0.from_deleted AS fromDeleted,
+           pm0.msg_type     AS msgType,
+           pm0.media_path   AS mediaPath,
+           pm0.create_time  AS createTime,
+           sender.avatar AS senderAvatar
     FROM private_message pm0
+    LEFT JOIN user_information sender ON sender.user_id = pm0.from_user
     WHERE ((pm0.from_user=#{a} AND pm0.to_user=#{b}) OR (pm0.from_user=#{b} AND pm0.to_user=#{a}))
       AND NOT (pm0.from_user=#{a} AND pm0.from_deleted = 1)
       AND NOT EXISTS (SELECT 1 FROM message_soft_delete d
