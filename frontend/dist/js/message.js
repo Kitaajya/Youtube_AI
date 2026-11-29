@@ -59,7 +59,8 @@
     let current = null;
     let currentGroup = null;
     let loading = false;
-    let aiLock = false;
+    let aiLock = false;      // AI 并发护栏：同一时刻只允许一个 AI 请求，不阻塞轮询
+    let aiSession = null;    // 当前 AI 任务快照：{ groupId, thinkingMsgId, text, done }
     const WITHDRAW_LIMIT_S = 120;
     let curList = [];
 
@@ -614,6 +615,11 @@
             if (!normList.length) msgs.innerHTML = '';
             else appendMsgs(normList, true);
 
+            // 若该群有正在生成的 AI 回复，切回来时用已收集的流式文本恢复思考气泡
+            if (aiSession && !aiSession.done && String(aiSession.groupId) === String(groupId)) {
+                showThinkingBubble(aiSession.text || '正在思考...');
+            }
+
             lastGroupChatSig = chatSig(normList);
         } catch (e) {
             msgs.innerHTML = `<div class="empty">群聊加载失败：${YT.esc(e.message)}</div>`;
@@ -838,37 +844,36 @@
                     content.includes('群里都有谁') || content.includes('群成员') || content.includes('所有人');
 
                 if (isAiTrigger) {
-                    if (!document.getElementById('typing-ai-bubble')) {
+                    if (!aiLock) {
                         aiLock = true;
                         const thinkingMsgId = YT.randId();
+                        // 快照发起时的群号：AI 属于这个群，之后用户切到别的会话也不能改变归属
+                        const askGroupId = currentGroup.groupId;
+                        aiSession = { groupId: askGroupId, thinkingMsgId, text: '', done: false };
 
                         // 插入 UI 思考气泡
-                        msgs.insertAdjacentHTML('beforeend', `
-                        <div class="pm-group-msg-wrap" id="typing-ai-bubble">
-                            <div class="pm-group-avatar"><span class="avatar" style="background:#3ea6ff; color:#fff;">AI</span></div>
-                            <div class="pm-group-msg-body">
-                                <span class="pm-group-name">DeepSeek 助手</span>
-                                <div class="pm-msg"><div class="bubble" style="background:var(--surface-2); border: 1px dashed var(--link); color:var(--text-primary);" id="typing-ai-bubble-content">正在思考...</div></div>
-                            </div>
-                        </div>`);
-                        msgs.scrollTop = msgs.scrollHeight;
+                        showThinkingBubble('正在思考...');
 
                         // 将思考状态写入数据库
                         YT.api.post('/api/private_message/add/group/message', {
                             msgId: thinkingMsgId,
-                            groupId: currentGroup.groupId,
+                            groupId: askGroupId,
                             fromUser: 'AI_BOT',
                             contents: '正在阅读群聊并思考...',
                             msgType: 'text'
                         }).then(() => {
-                            // 👇 在这里进行路由分流
+                            // 👇 在这里进行路由分流（带上群号快照）
                             if (content.includes('群里都有谁') || content.includes('群成员') || content.includes('所有人')) {
-                                // 如果问成员，走成员查询接口
-                                triggerGroupMemberAi(nowMsg, thinkingMsgId);
+                                triggerGroupMemberAi(nowMsg, thinkingMsgId, askGroupId);
                             } else {
-                                // 否则，走普通的聊天总结接口
-                                triggerGroupAi(nowMsg, thinkingMsgId);
+                                triggerGroupAi(nowMsg, thinkingMsgId, askGroupId);
                             }
+                        }).catch(e => {
+                            console.error('思考状态写入失败', e);
+                            aiLock = false;
+                            if (aiSession) aiSession.done = true;
+                            removeThinkingBubble();
+                            YT.toast('AI 请求提交失败：' + (e.message || ''));
                         });
                     }
                 }
@@ -956,141 +961,162 @@
     // ---------- AI 自动回复 ----------
     const processedAiMsgIds = new Set();
 
+    // 思考气泡的 HTML（DOM 临时节点，不属于 curList 数据）
+    function thinkingBubbleHtml(text) {
+        const raw = text || '正在思考...';
+        const content = window.marked ? window.marked.parse(raw) : YT.esc(raw).replace(/\n/g, '<br>');
+        return `<div class="pm-group-msg-wrap" id="typing-ai-bubble">
+            <div class="pm-group-avatar"><span class="avatar" style="background:#3ea6ff; color:#fff;">AI</span></div>
+            <div class="pm-group-msg-body">
+                <span class="pm-group-name">DeepSeek 助手</span>
+                <div class="pm-msg"><div class="bubble" style="background:var(--surface-2); border: 1px dashed var(--link); color:var(--text-primary);" id="typing-ai-bubble-content">${content}</div></div>
+            </div>
+        </div>`;
+    }
+    function showThinkingBubble(text) {
+        if (document.getElementById('typing-ai-bubble')) return;
+        msgs.insertAdjacentHTML('beforeend', thinkingBubbleHtml(text));
+        msgs.scrollTop = msgs.scrollHeight;
+    }
+    function removeThinkingBubble() {
+        const ghost = document.getElementById('typing-ai-bubble');
+        if (ghost) ghost.remove();
+    }
+    // 当前打开的会话是否就是发起这次 AI 请求的群（切走后不再往界面写流）
+    function isAiGroupVisible(groupId) {
+        return !!(currentGroup && String(currentGroup.groupId) === String(groupId));
+    }
+
     // ---------- AI 自动回复（普通聊天总结） ----------
-    async function triggerGroupAi(triggerMsg, thinkingMsgId) {
+    async function triggerGroupAi(triggerMsg, thinkingMsgId, groupId) {
         if (processedAiMsgIds.has(triggerMsg.msgId)) return;
         processedAiMsgIds.add(triggerMsg.msgId);
-        aiLock = true;
 
         const question = `${triggerMsg.senderName} 说：“${triggerMsg.contents}”。请给出你的回答。`;
-        let bubble = document.getElementById('typing-ai-bubble-content');
         let fullText = '';
 
         try {
-            const response = await fetch(`/api/private_message/select/group/message/deepseek?groupId=${currentGroup.groupId}&question=${encodeURIComponent(question)}`);
+            const response = await fetch(`/api/private_message/select/group/message/deepseek?groupId=${encodeURIComponent(groupId)}&question=${encodeURIComponent(question)}`);
             if (!response.ok) throw new Error('网络请求失败');
 
             const reader = response.body.getReader();
             const decoder = new TextDecoder('utf-8');
-            let isFirstChunk = true;
 
             while (true) {
                 const { done, value } = await reader.read();
                 if (done) break;
 
                 const chunk = decoder.decode(value, { stream: true });
-
-                if (isFirstChunk) {
-                    if (bubble) bubble.innerHTML = ''; // 清空“思考中”
-                    isFirstChunk = false;
-                }
-
                 fullText += chunk;
+                if (aiSession) aiSession.text = fullText;
 
-                if (bubble) {
-                    // 流式输出时用 Marked 解析 Markdown，用 MathJax 渲染公式
-                    if (window.marked) {
-                        bubble.innerHTML = window.marked.parse(fullText);
-                    } else {
-                        bubble.innerHTML = YT.esc(fullText).replace(/\n/g, '<br>');
-                    }
-
-                    if (window.MathJax && window.MathJax.typesetPromise) {
-                        MathJax.typesetPromise([bubble]).catch(err => console.log('MathJax渲染失败', err));
+                // 只有当前仍停留在该群时才更新气泡；切走后 DOM 已销毁，不再写游离节点
+                if (isAiGroupVisible(groupId)) {
+                    const bubble = document.getElementById('typing-ai-bubble-content');
+                    if (bubble) {
+                        // 流式输出时用 Marked 解析 Markdown，用 MathJax 渲染公式
+                        if (window.marked) {
+                            bubble.innerHTML = window.marked.parse(fullText);
+                        } else {
+                            bubble.innerHTML = YT.esc(fullText).replace(/\n/g, '<br>');
+                        }
+                        if (window.MathJax && window.MathJax.typesetPromise) {
+                            MathJax.typesetPromise([bubble]).catch(err => console.log('MathJax渲染失败', err));
+                        }
+                        msgs.scrollTop = msgs.scrollHeight;
                     }
                 }
-                msgs.scrollTop = msgs.scrollHeight;
             }
 
             if (fullText.trim()) {
                 const aiReplyMsgId = YT.randId();
 
+                // 入库用快照群号，绝不用 currentGroup（用户可能已经切走）
                 const r = await YT.api.post('/api/private_message/add/group/message', {
                     msgId: aiReplyMsgId,
-                    groupId: currentGroup.groupId,
+                    groupId: groupId,
                     fromUser: 'AI_BOT',
                     contents: fullText.trim(),
                     msgType: 'text'
                 });
 
                 if (r.success) {
-                    const tempNode = document.getElementById('typing-ai-bubble');
-                    if (tempNode) tempNode.remove();
-
                     if (thinkingMsgId) {
-                        YT.api.post('/api/private_message/delete/private/message', { msgId: thinkingMsgId, userId: me.userId }).catch(() => {});
+                        // 思考消息写入的是群聊表，删除必须走群聊接口
+                        YT.api.post('/api/private_message/delete/group/message', { msgId: thinkingMsgId, userId: me.userId }).catch(() => {});
                     }
 
-                    const aiMsg = {
-                        msgId: aiReplyMsgId,
-                        fromUser: 'AI_BOT',
-                        toUser: currentGroup.groupId,
-                        contents: fullText.trim(),
-                        msgType: 'text',
-                        createTime: localNow(),
-                        senderName: 'DeepSeek 助手'
-                    };
+                    // 仍在该群：就地用最终回复替换气泡；已切走则由轮询在切回时显示
+                    if (isAiGroupVisible(groupId)) {
+                        removeThinkingBubble();
+                        const aiMsg = {
+                            msgId: aiReplyMsgId,
+                            fromUser: 'AI_BOT',
+                            toUser: groupId,
+                            contents: fullText.trim(),
+                            msgType: 'text',
+                            createTime: localNow(),
+                            senderName: 'DeepSeek 助手'
+                        };
 
-                    curList = curList.filter(m => m.msgId !== thinkingMsgId);
-                    curList = curList.filter(m => m.msgId !== aiReplyMsgId);
-                    curList.push(aiMsg);
+                        curList = curList.filter(m => String(m.msgId) !== String(thinkingMsgId));
+                        curList = curList.filter(m => String(m.msgId) !== String(aiReplyMsgId));
+                        curList.push(aiMsg);
 
-                    appendMsgs([aiMsg], true);
-                    lastGroupChatSig = chatSig(curList);
+                        appendMsgs([aiMsg], true);
+                        lastGroupChatSig = chatSig(curList);
+                    }
                 } else {
                     YT.toast('AI 消息入库失败: ' + (r.message || '未知错误'));
                 }
             }
         } catch (e) {
             console.error('AI 回复出错', e);
-            if (bubble) bubble.innerText = 'AI 出错了：' + e.message;
+            if (isAiGroupVisible(groupId)) {
+                const bubble = document.getElementById('typing-ai-bubble-content');
+                if (bubble) bubble.innerText = 'AI 出错了：' + e.message;
+            }
         } finally {
             aiLock = false;
-            const ghost = document.getElementById('typing-ai-bubble');
-            if (ghost) ghost.remove();
+            if (aiSession) aiSession.done = true;
+            if (isAiGroupVisible(groupId)) removeThinkingBubble();
         }
     }    // ---------- AI 查询群成员 ----------
     // ---------- AI 查询群成员 ----------
-    async function triggerGroupMemberAi(triggerMsg, thinkingMsgId) {
-        aiLock = true;
+    async function triggerGroupMemberAi(triggerMsg, thinkingMsgId, groupId) {
         const question = `${triggerMsg.senderName} 说：“${triggerMsg.contents}”。请回答。`;
-        let bubble = document.getElementById('typing-ai-bubble-content');
         let fullText = '';
 
         try {
-            const response = await fetch(`/api/private_message/analyze/private/message/member?groupId=${currentGroup.groupId}&question=${encodeURIComponent(question)}`);
+            const response = await fetch(`/api/private_message/analyze/private/message/member?groupId=${encodeURIComponent(groupId)}&question=${encodeURIComponent(question)}`);
             if (!response.ok) throw new Error('网络请求失败');
 
             const reader = response.body.getReader();
             const decoder = new TextDecoder('utf-8');
-            let isFirstChunk = true;
 
             while (true) {
                 const { done, value } = await reader.read();
                 if (done) break;
 
                 const chunk = decoder.decode(value, { stream: true });
-
-                if (isFirstChunk) {
-                    if (bubble) bubble.innerHTML = ''; // 清空“思考中”
-                    isFirstChunk = false;
-                }
-
                 fullText += chunk;
+                if (aiSession) aiSession.text = fullText;
 
-                if (bubble) {
-                    // 流式输出时用 Marked 解析 Markdown，用 MathJax 渲染公式
-                    if (window.marked) {
-                        bubble.innerHTML = window.marked.parse(fullText);
-                    } else {
-                        bubble.innerHTML = YT.esc(fullText).replace(/\n/g, '<br>');
-                    }
-
-                    if (window.MathJax && window.MathJax.typesetPromise) {
-                        MathJax.typesetPromise([bubble]).catch(err => console.log('MathJax渲染失败', err));
+                if (isAiGroupVisible(groupId)) {
+                    const bubble = document.getElementById('typing-ai-bubble-content');
+                    if (bubble) {
+                        // 流式输出时用 Marked 解析 Markdown，用 MathJax 渲染公式
+                        if (window.marked) {
+                            bubble.innerHTML = window.marked.parse(fullText);
+                        } else {
+                            bubble.innerHTML = YT.esc(fullText).replace(/\n/g, '<br>');
+                        }
+                        if (window.MathJax && window.MathJax.typesetPromise) {
+                            MathJax.typesetPromise([bubble]).catch(err => console.log('MathJax渲染失败', err));
+                        }
+                        msgs.scrollTop = msgs.scrollHeight;
                     }
                 }
-                msgs.scrollTop = msgs.scrollHeight;
             }
 
             if (fullText.trim()) {
@@ -1098,49 +1124,55 @@
 
                 const r = await YT.api.post('/api/private_message/add/group/message', {
                     msgId: aiReplyMsgId,
-                    groupId: currentGroup.groupId,
+                    groupId: groupId,
                     fromUser: 'AI_BOT',
                     contents: fullText.trim(),
                     msgType: 'text'
                 });
 
                 if (r.success) {
-                    const tempNode = document.getElementById('typing-ai-bubble');
-                    if (tempNode) tempNode.remove();
-
                     if (thinkingMsgId) {
-                        YT.api.post('/api/private_message/delete/private/message', { msgId: thinkingMsgId, userId: me.userId }).catch(() => {});
+                        // 思考消息写入的是群聊表，删除必须走群聊接口
+                        YT.api.post('/api/private_message/delete/group/message', { msgId: thinkingMsgId, userId: me.userId }).catch(() => {});
                     }
 
-                    const aiMsg = {
-                        msgId: aiReplyMsgId,
-                        fromUser: 'AI_BOT',
-                        toUser: currentGroup.groupId,
-                        contents: fullText.trim(),
-                        msgType: 'text',
-                        createTime: localNow(),
-                        senderName: 'DeepSeek 助手'
-                    };
+                    if (isAiGroupVisible(groupId)) {
+                        removeThinkingBubble();
+                        const aiMsg = {
+                            msgId: aiReplyMsgId,
+                            fromUser: 'AI_BOT',
+                            toUser: groupId,
+                            contents: fullText.trim(),
+                            msgType: 'text',
+                            createTime: localNow(),
+                            senderName: 'DeepSeek 助手'
+                        };
 
-                    curList = curList.filter(m => m.msgId !== thinkingMsgId);
-                    curList = curList.filter(m => m.msgId !== aiReplyMsgId);
-                    curList.push(aiMsg);
+                        curList = curList.filter(m => String(m.msgId) !== String(thinkingMsgId));
+                        curList = curList.filter(m => String(m.msgId) !== String(aiReplyMsgId));
+                        curList.push(aiMsg);
 
-                    appendMsgs([aiMsg], true);
-                    lastGroupChatSig = chatSig(curList);
+                        appendMsgs([aiMsg], true);
+                        lastGroupChatSig = chatSig(curList);
+                    }
                 }
             }
         } catch (e) {
             console.error('AI 查询群成员出错', e);
-            if (bubble) bubble.innerText = 'AI 出错了：' + e.message;
+            if (isAiGroupVisible(groupId)) {
+                const bubble = document.getElementById('typing-ai-bubble-content');
+                if (bubble) bubble.innerText = 'AI 出错了：' + e.message;
+            }
         } finally {
             aiLock = false;
-            const ghost = document.getElementById('typing-ai-bubble');
-            if (ghost) ghost.remove();
+            if (aiSession) aiSession.done = true;
+            if (isAiGroupVisible(groupId)) removeThinkingBubble();
         }
     }    // ---------- 轮询 ----------
     async function pollOnce() {
-        if (loading || aiLock) return;
+        // AI 生成期间不再阻塞轮询：用户可能切到别的会话，仍需正常收发消息；
+        // AI 回复最终会入库，切回原群时靠签名变化自然显示出来。
+        if (loading) return;
 
         syncMyGroups();
 
@@ -1168,17 +1200,10 @@
                     if (newMsgs.length > 0) {
                         newMsgs.forEach(m => {
                             if (String(m.fromUser) === 'AI_BOT' && String(m.contents).includes('正在阅读群聊并思考')) {
-                                if (!document.getElementById('typing-ai-bubble')) {
-                                    msgs.insertAdjacentHTML('beforeend', `
-                                    <div class="pm-group-msg-wrap" id="typing-ai-bubble">
-                                        <div class="pm-group-avatar"><span class="avatar" style="background:#3ea6ff; color:#fff;">AI</span></div>
-                                        <div class="pm-group-msg-body">
-                                            <span class="pm-group-name">DeepSeek 助手</span>
-                                            <div class="pm-msg"><div class="bubble" style="background:var(--surface-2); border: 1px dashed var(--link); color:var(--text-primary);" id="typing-ai-bubble-content">正在阅读群聊并思考...</div></div>
-                                        </div>
-                                    </div>`);
-                                    msgs.scrollTop = msgs.scrollHeight;
-                                }
+                                // 别人/其它设备的思考中消息：重建气泡，内容用本地 session 的流式文本（若有）
+                                const liveText = (aiSession && !aiSession.done && String(aiSession.groupId) === String(peerId))
+                                    ? aiSession.text : '正在阅读群聊并思考...';
+                                showThinkingBubble(liveText);
                             } else {
                                 appendMsgs([m], true);
                             }
@@ -1202,9 +1227,13 @@
 
                     const lastMsg = normList[normList.length - 1];
                     if (lastMsg && String(lastMsg.fromUser) === 'AI_BOT' && !String(lastMsg.contents).includes('正在阅读群聊并思考')) {
-                        const ghost = document.getElementById('typing-ai-bubble');
-                        if (ghost) ghost.remove();
-                        if (aiLock) aiLock = false;
+                        removeThinkingBubble();
+                        // 轮询先于 AI 函数结束发现最终回复（例如曾切走过）：收尾 session 与锁
+                        if (aiSession && String(aiSession.groupId) === String(peerId)) {
+                            aiSession.done = true;
+                            aiSession = null;
+                        }
+                        aiLock = false;
                     }
                 }
             } catch (e) { console.error("群聊轮询失败", e); }
