@@ -267,9 +267,16 @@ const YT = (() => {
         if (s < 60) return '刚刚';
         if (s < 3600) return Math.floor(s / 60) + ' 分钟前';
         if (s < 86400) return Math.floor(s / 3600) + ' 小时前';
-        if (s < 86400 * 30) return Math.floor(s / 86400) + ' 天前';
-        if (s < 86400 * 365) return Math.floor(s / (86400 * 30)) + ' 个月前';
-        return Math.floor(s / (86400 * 365)) + ' 年前';
+        // 一周内保留相对时间；超过 7 天改为具体日期（与 YouTube 一致）
+        // 用整数天数判断，避免毫秒误差把「7 天前」误算成具体日期
+        const days = Math.floor(s / 86400);
+        if (days <= 7) return days + ' 天前';
+        const m = d.getMonth() + 1;
+        const day = d.getDate();
+        // 今年只显示「X月X日」，往年补上年份
+        return d.getFullYear() === new Date().getFullYear()
+            ? `${m}月${day}日`
+            : `${d.getFullYear()}年${m}月${day}日`;
     }
     function fmtNum(n) {
         n = Number(n || 0);
