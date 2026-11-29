@@ -586,8 +586,9 @@
         emojiBtn.disabled = false;
         picBtn.disabled = false;
         videoBtn.disabled = false;
-        // Word 附件目前只在私信里开放（群聊消息表不支持该类型）
-        if (wordBtn) wordBtn.disabled = true;
+        // 群聊同样支持 Word 文档附件：group_message 表有 msg_type/media_path 字段，
+        // 上传接口放行 doc/docx，入库走 add/group/message，与私信完全一致
+        if (wordBtn) wordBtn.disabled = false;
         toggleEmojiPanel(true);
         renderHead(); renderPeers(); renderMyGroups();
 
@@ -697,9 +698,10 @@
             targetForm.append('fromUser', me.userId);
             if (currentGroup) {
                 targetForm.append('groupId', currentGroup.groupId);
-                targetForm.append('contents', '');
                 targetForm.append('msgType', msgType);
                 targetForm.append('mediaPath', mediaPath);
+                // Word 文档把原始文件名交给后端存进 contents，用于气泡展示和下载（与私信一致）
+                targetForm.append('contents', isWord ? file.name : '');
             } else {
                 targetForm.append('toUser', current.userId);
                 targetForm.append('mediaPath', mediaPath);
