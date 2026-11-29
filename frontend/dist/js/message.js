@@ -289,12 +289,15 @@
             const fileName = bar >= 0 ? raw.slice(0, bar) : raw;
             const fileSize = bar >= 0 ? raw.slice(bar + 2) : '';
             const metaHtml = fileSize ? `<div class="pm-file-card-meta">${YT.esc(fileSize)}</div>` : '';
+            const fileUrl = YT.mediaUrl(mediaFile);
             bodyHtml = `<div class="bubble file">
-                <a class="pm-file-card" href="${YT.mediaUrl(mediaFile)}" download="${YT.esc(fileName)}" title="点击下载 ${YT.esc(fileName)}">
+                <div class="pm-file-card" role="button" tabindex="0"
+                     data-doc-preview="${YT.esc(fileUrl)}" data-doc-name="${YT.esc(fileName)}"
+                     title="点击在线浏览 ${YT.esc(fileName)}">
                     <div class="pm-file-card-main">
                         <div class="pm-file-card-name">${YT.esc(fileName)}</div>
                         ${metaHtml}
-                        <div class="pm-file-card-src">网页版</div>
+                        <div class="pm-file-card-src">在线浏览</div>
                     </div>
                     <span class="pm-file-card-icon">
                         <svg viewBox="0 0 44 52" width="40" height="48" aria-hidden="true">
@@ -303,7 +306,9 @@
                             <text x="22" y="41" text-anchor="middle" font-family="Arial,sans-serif" font-size="26" font-weight="700" fill="#fff">W</text>
                         </svg>
                     </span>
-                </a>
+                </div>
+                <a class="pm-file-dl" href="${YT.esc(fileUrl)}" download="${YT.esc(fileName)}"
+                   title="下载 ${YT.esc(fileName)}" aria-label="下载">↓</a>
             </div>`;
         } else if (mtype === 'birthday') {
             bodyHtml = bdayBubbleHtml();
@@ -1398,6 +1403,68 @@
     document.addEventListener('click', e => {
         if (emojiPanel.hidden) return;
         if (!emojiPanel.contains(e.target) && !emojiBtn.contains(e.target)) toggleEmojiPanel(true);
+    });
+
+    // ---------- Word 在线预览（Mammoth：docx -> HTML）----------
+    const docModal = document.getElementById('doc-viewer-modal');
+    const docBody = document.getElementById('doc-viewer-body');
+    const docTitle = document.getElementById('doc-viewer-title');
+    const docDownload = document.getElementById('doc-viewer-download');
+    const docClose = document.getElementById('doc-viewer-close');
+
+    function closeDocViewer() {
+        if (!docModal) return;
+        docModal.style.display = 'none';
+        if (docBody) docBody.innerHTML = '<div class="doc-viewer-loading">正在加载文档…</div>';
+    }
+    async function openDocViewer(url, name) {
+        if (!docModal || !url) return;
+        docModal.style.display = 'flex';
+        if (docTitle) docTitle.textContent = name || '文档预览';
+        if (docDownload) { docDownload.href = url; docDownload.setAttribute('download', name || 'document.docx'); }
+        if (docBody) docBody.innerHTML = '<div class="doc-viewer-loading">正在加载文档…</div>';
+
+        // .doc（老二进制格式）Mammoth 不支持，给出明确提示并引导下载
+        if (/\.doc$/i.test(name || '') && !/\.docx$/i.test(name || '')) {
+            docBody.innerHTML = '<div class="doc-viewer-loading">旧版 .doc 格式无法在线预览，请点击右上角「下载」后用本地软件打开。</div>';
+            return;
+        }
+        if (!window.mammoth || !window.mammoth.convertToHtml) {
+            docBody.innerHTML = '<div class="doc-viewer-loading">预览组件加载失败（请检查网络），你仍可点击右上角「下载」查看文档。</div>';
+            return;
+        }
+        try {
+            const resp = await fetch(url);
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const buf = await resp.arrayBuffer();
+            const result = await window.mammoth.convertToHtml({ arrayBuffer: buf });
+            docBody.innerHTML = '<div class="doc-viewer-page">' + (result.value || '<p style="color:#888;">（文档无内容）</p>') + '</div>';
+            // 文档内图片可能带相对路径，转成绝对地址（若同源则无需处理）
+            docBody.querySelectorAll('img').forEach(img => {
+                const src = img.getAttribute('src') || '';
+                if (src && !/^(https?:|data:|blob:|\/)/i.test(src)) {
+                    img.src = new URL(src, location.href).href;
+                }
+            });
+        } catch (e) {
+            docBody.innerHTML = '<div class="doc-viewer-loading">预览失败：' + YT.esc(e.message || '未知错误')
+                + '<br>请点击右上角「下载」查看文档。</div>';
+        }
+    }
+    if (docClose) docClose.addEventListener('click', closeDocViewer);
+    if (docModal) docModal.addEventListener('click', e => { if (e.target === docModal) closeDocViewer(); });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && docModal && docModal.style.display !== 'none') closeDocViewer();
+    });
+    // 卡片主体点击/回车 -> 在线预览；下载按钮是独立 <a>，不会触发这里
+    msgs.addEventListener('click', e => {
+        const card = e.target.closest('[data-doc-preview]');
+        if (card) openDocViewer(card.dataset.docPreview, card.dataset.docName);
+    });
+    msgs.addEventListener('keydown', e => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const card = e.target.closest('[data-doc-preview]');
+        if (card) { e.preventDefault(); openDocViewer(card.dataset.docPreview, card.dataset.docName); }
     });
 
     peersBox.addEventListener('click', e => {

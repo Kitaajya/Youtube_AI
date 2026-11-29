@@ -19,6 +19,8 @@
         };
     </script>
     <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <!-- Word 在线预览：Mammoth 把 docx 转成 HTML -->
+    <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
     <!-- 👆 新增结束 -->
  //  <script>
  //      // 扩展 Marked，让它可以解析 \[ ... \] 和 $$ ... $$ 之间的内容
@@ -144,6 +146,20 @@
         <div style="display:flex; justify-content:flex-end; margin-top:15px;">
             <button class="btn sm" id="close-members-modal">关闭</button>
         </div>
+    </div>
+</div>
+
+<!-- Word 在线预览弹窗 -->
+<div id="doc-viewer-modal" class="doc-viewer-modal" style="display:none;">
+    <div class="doc-viewer-head">
+        <span id="doc-viewer-title" class="doc-viewer-title">文档预览</span>
+        <div class="doc-viewer-actions">
+            <a id="doc-viewer-download" class="doc-viewer-btn" href="#" download>下载</a>
+            <button id="doc-viewer-close" class="doc-viewer-btn" type="button">关闭</button>
+        </div>
+    </div>
+    <div id="doc-viewer-body" class="doc-viewer-body">
+        <div class="doc-viewer-loading">正在加载文档…</div>
     </div>
 </div>
 
