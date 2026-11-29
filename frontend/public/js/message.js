@@ -283,13 +283,26 @@
         } else if (mtype === 'video' && mediaFile) {
             bodyHtml = `<div class="bubble media"><video controls preload="metadata" playsinline src="${YT.mediaUrl(mediaFile)}"></video></div>`;
         } else if ((mtype === 'word' || mtype === 'doc') && mediaFile) {
-            // Word 附件：contents 里存的是原始文件名，点击气泡直接下载
-            const fileName = String(m.contents || 'Word 文档');
+            // Word 附件：微信风格文件卡片。contents 格式 "文件名||大小"，拆分后展示
+            const raw = String(m.contents || 'Word 文档');
+            const bar = raw.lastIndexOf('||');
+            const fileName = bar >= 0 ? raw.slice(0, bar) : raw;
+            const fileSize = bar >= 0 ? raw.slice(bar + 2) : '';
+            const metaHtml = fileSize ? `<div class="pm-file-card-meta">${YT.esc(fileSize)}</div>` : '';
             bodyHtml = `<div class="bubble file">
-                <a class="pm-file-link" href="${YT.mediaUrl(mediaFile)}" download="${YT.esc(fileName)}" title="点击下载 ${YT.esc(fileName)}">
-                    <span class="pm-file-ic">W</span>
-                    <span class="pm-file-name">${YT.esc(fileName)}</span>
-                    <span class="pm-file-dl">↓</span>
+                <a class="pm-file-card" href="${YT.mediaUrl(mediaFile)}" download="${YT.esc(fileName)}" title="点击下载 ${YT.esc(fileName)}">
+                    <div class="pm-file-card-main">
+                        <div class="pm-file-card-name">${YT.esc(fileName)}</div>
+                        ${metaHtml}
+                        <div class="pm-file-card-src">网页版</div>
+                    </div>
+                    <span class="pm-file-card-icon">
+                        <svg viewBox="0 0 44 52" width="40" height="48" aria-hidden="true">
+                            <path d="M4 2h24l12 12v34a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#2b579a"/>
+                            <path d="M28 2v12h12z" fill="#183f74"/>
+                            <text x="22" y="41" text-anchor="middle" font-family="Arial,sans-serif" font-size="26" font-weight="700" fill="#fff">W</text>
+                        </svg>
+                    </span>
                 </a>
             </div>`;
         } else if (mtype === 'birthday') {
@@ -667,6 +680,18 @@
         if (show) loadEmojiPanel();
     }
 
+    // 文件大小格式化（微信风格：539.5K / 1.2M / 3.0G）
+    function fmtFileSize(bytes) {
+        const n = Number(bytes) || 0;
+        if (n < 1024) return n > 0 ? n + 'B' : '';
+        if (n < 1024 * 1024) return (n / 1024).toFixed(1) + 'K';
+        if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + 'M';
+        return (n / (1024 * 1024 * 1024)).toFixed(1) + 'G';
+    }
+    function wordContents(file) {
+        return file.name + '||' + fmtFileSize(file.size);
+    }
+
     // ---------- 媒体发送 ----------
     async function sendMedia(file) {
         if (!file) return;
@@ -701,13 +726,13 @@
                 targetForm.append('msgType', msgType);
                 targetForm.append('mediaPath', mediaPath);
                 // Word 文档把原始文件名交给后端存进 contents，用于气泡展示和下载（与私信一致）
-                targetForm.append('contents', isWord ? file.name : '');
+                targetForm.append('contents', isWord ? wordContents(file) : '');
             } else {
                 targetForm.append('toUser', current.userId);
                 targetForm.append('mediaPath', mediaPath);
                 targetForm.append('msgType', msgType);
-                // Word 文档把原始文件名交给后端存进 contents，用于气泡展示和下载
-                targetForm.append('contents', isWord ? file.name : '');
+                // Word 文档把「文件名||大小」交给后端存进 contents，用于卡片展示和下载
+                targetForm.append('contents', isWord ? wordContents(file) : '');
             }
 
             // 🟢 入库接口：群聊用 add/group/message，私聊用 send/picture/video
@@ -724,7 +749,7 @@
                 msgId: String((res.data && res.data.msgId) || YT.randId()),
                 fromUser: me.userId,
                 toUser: currentGroup ? currentGroup.groupId : current.userId,
-                contents: isWord ? file.name : '',
+                contents: isWord ? wordContents(file) : '',
                 msgType: msgType,
                 mediaPath,
                 createTime: localNow(),
