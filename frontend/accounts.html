@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>账号与小号 - YouTube</title>
+
+    <link rel="stylesheet" href="css/vars.css">
+    <script>(function(){try{var s=localStorage.getItem('yt-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+    <link rel="stylesheet" href="css/dark.css">
+    <link rel="stylesheet" href="css/style.css?v=10">
+    <link rel="stylesheet" href="css/accounts.css?v=3">
+</head>
+<body>
+<div id="app-header"></div>
+
+<div class="page acc-page">
+    <div class="acc-title-row">
+        <h1 class="page-title">账号与小号</h1>
+        <a class="btn sm" href="profile.html">返回我的频道</a>
+    </div>
+    <p class="acc-lead">
+        同一个手机号最多可绑定 6 个账号（1 个大号 + 最多 5 个小号）。小号有独立的用户名、密码、昵称和头像，
+        但和大号共用同一个手机号；手机号下最早创建的那个账号就是大号，大号不能删除。
+    </p>
+
+    <!-- 当前手机号 + 名额进度 -->
+    <section class="acc-card acc-summary">
+        <div class="acc-sm-left">
+            <div class="acc-lbl">绑定手机号</div>
+            <div class="acc-phone" id="acc-phone">加载中…</div>
+        </div>
+        <div class="acc-progress">
+            <div class="acc-lbl">账号名额</div>
+            <div class="acc-count" id="acc-count">–<span class="acc-count-max">/6</span></div>
+            <div class="acc-bar"><div class="acc-bar-fill" id="acc-bar"></div></div>
+        </div>
+    </section>
+
+    <!-- 账号列表 -->
+    <div class="acc-sec-head">
+        <h2>我的账号</h2>
+        <span class="acc-sec-tip" id="acc-sec-tip">大号为手机号下最早创建的账号</span>
+    </div>
+    <div class="acc-list" id="acc-list">
+        <div class="acc-skel"></div>
+        <div class="acc-skel"></div>
+    </div>
+
+    <!-- 添加小号 -->
+    <section class="acc-card acc-form" id="acc-form-card">
+        <div class="acc-form-head">
+            <h2>添加小号</h2>
+            <span class="acc-limit" id="acc-limit-tip">还可添加 5 个</span>
+        </div>
+        <form id="acc-form" autocomplete="off" novalidate>
+            <div class="acc-grid">
+                <div class="field">
+                    <label for="f-username">用户名 <span class="req">*</span></label>
+                    <input type="text" id="f-username" maxlength="20" placeholder="用于登录，不能与其他账号重复">
+                    <div class="hint">中文 / 字母 / 数字都可以（与注册页一致），最多 20 位，不能有空格</div>
+                </div>
+                <div class="field">
+                    <label for="f-password">密码 <span class="req">*</span></label>
+                    <input type="password" id="f-password" maxlength="32" placeholder="至少 6 位">
+                    <div class="hint">小号的密码与大号互不影响，请记牢</div>
+                </div>
+                <div class="field">
+                    <label for="f-nickname">昵称 <span class="req">*</span></label>
+                    <input type="text" id="f-nickname" maxlength="20" placeholder="展示在频道与评论区的名字">
+                    <div class="hint">提交前会校验违禁词，最多 20 字</div>
+                </div>
+                <div class="field">
+                    <label for="f-email">邮箱</label>
+                    <input type="email" id="f-email" maxlength="64" placeholder="选填">
+                    <div class="hint">可以留空</div>
+                </div>
+            </div>
+            <div class="acc-foot">
+                <span class="acc-phone-lock">手机号：<b id="acc-phone-inline">—</b>（沿用当前账号）</span>
+                <button class="btn red" id="acc-submit" type="submit">添加小号</button>
+            </div>
+            <p class="tip" id="acc-form-tip"></p>
+        </form>
+    </section>
+</div>
+
+<!-- 删除小号二次确认 -->
+<div class="acc-modal" id="acc-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="acc-modal-title">
+    <div class="acc-modal-box">
+        <div class="acc-modal-head" id="acc-modal-title">删除小号</div>
+        <div class="acc-modal-body">
+            <p>即将删除账号 <b id="del-name">—</b>，该账号将无法再登录。</p>
+            <p class="acc-modal-warn">
+                删除不可撤销：这个账号发布的视频、评论以及关注/粉丝关系会按数据库规则一并清理。
+                如果只想临时换个身份，建议直接退出登录，而不是删除。
+            </p>
+            <div class="acc-modal-chk">
+                <label><input type="checkbox" id="del-confirm"> 我已了解风险，确认删除</label>
+            </div>
+        </div>
+        <div class="acc-modal-foot">
+            <button class="btn sm" id="del-cancel" type="button">取消</button>
+            <button class="btn red sm" id="del-ok" type="button" disabled>确认删除</button>
+        </div>
+    </div>
+</div>
+
+<script src="js/theme.js?v=1"></script>
+<script src="js/common.js?v=22"></script>
+<script src="js/accounts.js?v=7"></script>
+</body>
+</html>
