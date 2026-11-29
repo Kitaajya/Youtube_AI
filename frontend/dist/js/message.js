@@ -59,8 +59,9 @@
     let current = null;
     let currentGroup = null;
     let loading = false;
-    let aiLock = false;      // AI 并发护栏：同一时刻只允许一个 AI 请求，不阻塞轮询
-    let aiSession = null;    // 当前 AI 任务快照：{ groupId, thinkingMsgId, text, done }
+    // AI 任务快照：按群号隔离，不同群可同时 @DeepSeek；同一群内防止重复触发
+    // key: String(groupId) -> { groupId, thinkingMsgId, text, done }
+    const aiSessions = new Map();
     const WITHDRAW_LIMIT_S = 120;
     let curList = [];
 
@@ -616,8 +617,9 @@
             else appendMsgs(normList, true);
 
             // 若该群有正在生成的 AI 回复，切回来时用已收集的流式文本恢复思考气泡
-            if (aiSession && !aiSession.done && String(aiSession.groupId) === String(groupId)) {
-                showThinkingBubble(aiSession.text || '正在思考...');
+            const sess = aiSessions.get(String(groupId));
+            if (sess && !sess.done) {
+                showThinkingBubble(sess.text || '正在思考...');
             }
 
             lastGroupChatSig = chatSig(normList);
@@ -844,12 +846,13 @@
                     content.includes('群里都有谁') || content.includes('群成员') || content.includes('所有人');
 
                 if (isAiTrigger) {
-                    if (!aiLock) {
-                        aiLock = true;
+                    // 快照发起时的群号：AI 属于这个群，之后用户切到别的会话也不能改变归属
+                    const askGroupId = currentGroup.groupId;
+                    // 只拦截「同一个群」仍在进行的 AI；不同群互不影响，可并行
+                    const running = aiSessions.get(String(askGroupId));
+                    if (!running || running.done) {
                         const thinkingMsgId = YT.randId();
-                        // 快照发起时的群号：AI 属于这个群，之后用户切到别的会话也不能改变归属
-                        const askGroupId = currentGroup.groupId;
-                        aiSession = { groupId: askGroupId, thinkingMsgId, text: '', done: false };
+                        aiSessions.set(String(askGroupId), { groupId: askGroupId, thinkingMsgId, text: '', done: false });
 
                         // 插入 UI 思考气泡
                         showThinkingBubble('正在思考...');
@@ -870,9 +873,8 @@
                             }
                         }).catch(e => {
                             console.error('思考状态写入失败', e);
-                            aiLock = false;
-                            if (aiSession) aiSession.done = true;
-                            removeThinkingBubble();
+                            aiSessions.delete(String(askGroupId));
+                            if (isAiGroupVisible(askGroupId)) removeThinkingBubble();
                             YT.toast('AI 请求提交失败：' + (e.message || ''));
                         });
                     }
@@ -1008,7 +1010,8 @@
 
                 const chunk = decoder.decode(value, { stream: true });
                 fullText += chunk;
-                if (aiSession) aiSession.text = fullText;
+                const sess = aiSessions.get(String(groupId));
+                if (sess) sess.text = fullText;
 
                 // 只有当前仍停留在该群时才更新气泡；切走后 DOM 已销毁，不再写游离节点
                 if (isAiGroupVisible(groupId)) {
@@ -1077,8 +1080,10 @@
                 if (bubble) bubble.innerText = 'AI 出错了：' + e.message;
             }
         } finally {
-            aiLock = false;
-            if (aiSession) aiSession.done = true;
+            const sess = aiSessions.get(String(groupId));
+            if (sess) sess.done = true;
+            // 稍后删除，让切回群聊时能读到最终的完整文本；轮询发现回复后也会清理
+            setTimeout(() => aiSessions.delete(String(groupId)), 30000);
             if (isAiGroupVisible(groupId)) removeThinkingBubble();
         }
     }    // ---------- AI 查询群成员 ----------
@@ -1100,7 +1105,8 @@
 
                 const chunk = decoder.decode(value, { stream: true });
                 fullText += chunk;
-                if (aiSession) aiSession.text = fullText;
+                const sess = aiSessions.get(String(groupId));
+                if (sess) sess.text = fullText;
 
                 if (isAiGroupVisible(groupId)) {
                     const bubble = document.getElementById('typing-ai-bubble-content');
@@ -1164,8 +1170,10 @@
                 if (bubble) bubble.innerText = 'AI 出错了：' + e.message;
             }
         } finally {
-            aiLock = false;
-            if (aiSession) aiSession.done = true;
+            const sess = aiSessions.get(String(groupId));
+            if (sess) sess.done = true;
+            // 稍后删除，让切回群聊时能读到最终的完整文本；轮询发现回复后也会清理
+            setTimeout(() => aiSessions.delete(String(groupId)), 30000);
             if (isAiGroupVisible(groupId)) removeThinkingBubble();
         }
     }    // ---------- 轮询 ----------
@@ -1201,8 +1209,9 @@
                         newMsgs.forEach(m => {
                             if (String(m.fromUser) === 'AI_BOT' && String(m.contents).includes('正在阅读群聊并思考')) {
                                 // 别人/其它设备的思考中消息：重建气泡，内容用本地 session 的流式文本（若有）
-                                const liveText = (aiSession && !aiSession.done && String(aiSession.groupId) === String(peerId))
-                                    ? aiSession.text : '正在阅读群聊并思考...';
+                                const sess = aiSessions.get(String(peerId));
+                                const liveText = (sess && !sess.done && sess.text)
+                                    ? sess.text : '正在阅读群聊并思考...';
                                 showThinkingBubble(liveText);
                             } else {
                                 appendMsgs([m], true);
@@ -1228,12 +1237,9 @@
                     const lastMsg = normList[normList.length - 1];
                     if (lastMsg && String(lastMsg.fromUser) === 'AI_BOT' && !String(lastMsg.contents).includes('正在阅读群聊并思考')) {
                         removeThinkingBubble();
-                        // 轮询先于 AI 函数结束发现最终回复（例如曾切走过）：收尾 session 与锁
-                        if (aiSession && String(aiSession.groupId) === String(peerId)) {
-                            aiSession.done = true;
-                            aiSession = null;
-                        }
-                        aiLock = false;
+                        // 轮询先于 AI 函数结束发现最终回复（例如曾切走过）：收尾该群 session
+                        const sess = aiSessions.get(String(peerId));
+                        if (sess) sess.done = true;
                     }
                 }
             } catch (e) { console.error("群聊轮询失败", e); }
