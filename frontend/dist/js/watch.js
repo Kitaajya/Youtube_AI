@@ -10,25 +10,92 @@
     const currentUserId = localStorage.getItem('userId') || '';
 
     // ---------- 视频详情 ----------
+    // 详情接口万一一直不返回，页面会永远停在 <h1>加载中…</h1>（你截图里那个状态），
+    // 所以这里加个超时兜底，至少把失败原因显示出来，不用靠 F12 猜。
+    const withTimeout = (p, ms) => Promise.race([
+        p,
+        new Promise((_, reject) => setTimeout(() => reject(new Error(`${Math.round(ms / 1000)} 秒未响应`)), ms))
+    ]);
+
+    let loadError = '';
     try {
         // 带上 viewerId：如果 UP 主在这个视频下屏蔽了我，后端返回空数组，下面会提示不可见
-        const res = await YT.api.get('/api/video/select/video/single/infor', { id, viewerId: currentUserId });
-        video = (res.data || [])[0];
-    } catch (e) { YT.toast('详情加载失败：' + e.message); }
+        const res = await withTimeout(
+            YT.api.get('/api/video/select/video/single/infor', { id, viewerId: currentUserId }),
+            15000
+        );
+        video = (res && Array.isArray(res.data) ? res.data[0] : null) || null;
+    } catch (e) {
+        loadError = (e && e.message) || '未知错误';
+        YT.toast('详情加载失败：' + loadError);
+    }
 
     if (!video) {
-        $('#w-title').textContent = '视频不存在或已被删除';
+        // 把"接口挂了/超时"和"视频真被删了"分开提示，否则后端一挂就显示成视频被删
+        $('#w-title').textContent = loadError ? `视频加载失败（${loadError}）` : '视频不存在或已被删除';
+        $('#w-stats').textContent = loadError ? '请确认后端已启动、网络正常，然后刷新重试' : '';
         return;
     }
 
-    const title = String(YT.pick(video, 'title'));
+    const title  = String(YT.pick(video, 'title'));
     const upName = String(YT.pick(video, 'uploader') || YT.pick(video, 'user_id'));
-    const upId = String(YT.pick(video, 'user_id'));
+    const upId   = String(YT.pick(video, 'user_id'));
 
     // ⚠️ 注意：item() 内部又声明了一个局部 const isMine（那里表示"这条评论是我发的"），
     // 会把模块级的 isMine 遮蔽掉。屏蔽按钮要的是"我是这个视频的 UP 主"，
     // 所以这里另起一个不冲突的名字，避免在 item()/opBtns() 里拿到错误的值。
     const isUpOwner = !!currentUserId && currentUserId === upId;
+
+    // ---------- 会员专享视频（必须放在 upId / upName / isUpOwner 声明之后） ----------
+    // 原来这段写在文件最上面（第 23 行），而 upId、upName、isUpOwner 要到第 70+ 行才声明。
+    // const 有"暂时性死区"：只要这条视频是会员专享（is_vip_only=1），
+    // 判断 !isUpOwner 的瞬间就会抛
+    //   ReferenceError: Cannot access 'isUpOwner' before initialization
+    // 整个播放页脚本当场中断 —— 标题永远停在"加载中…"、播放器全黑、评论区/推荐全不出来。
+    const isVipOnly = Number(YT.pick(video, 'is_vip_only') || 0) === 1;
+    let isVipMember = false;
+
+    // 如果是 VIP 视频，且不是本人，去查一下会员状态
+    if (isVipOnly && !isUpOwner && currentUserId) {
+        try {
+            const vipRes = await YT.api.get('/api/user/check/youtuber/vip', { myUserId: currentUserId, youtuberId: upId });
+            if (vipRes && vipRes.success) isVipMember = true;
+        } catch (e) { console.log('查询会员状态失败', e); }
+    }
+
+    // 拦截：无权限则屏蔽播放器
+    if (isVipOnly && !isUpOwner && !isVipMember) {
+        $('#w-title').textContent = '该视频为 UP 主会员专享';
+        $('#w-stats').textContent = '开通该 UP 主的专属会员后即可观看';
+
+        document.getElementById('player').style.display = 'none';
+        const fallback = document.getElementById('fallback');
+        fallback.style.display = 'flex';
+        fallback.innerHTML = `
+        <div style="text-align:center; padding: 40px;">
+            <h3 style="margin-bottom:8px;">这是一个会员专属视频</h3>
+            <p style="color:var(--text-secondary);margin-bottom:16px;">加入 <b>${YT.esc(upName)}</b> 的会员，即刻解锁观看。</p>
+            <button class="btn red" id="btn-join-vip" style="height:40px;border-radius:20px;padding:0 24px;">加入会员</button>
+        </div>
+    `;
+
+        document.getElementById('btn-join-vip').onclick = async () => {
+            if (!YT.requireLogin()) return;
+            if (!confirm(`确定要加入 ${upName} 的专属会员吗？`)) return;
+            try {
+                const r = await YT.api.post('/api/user/join/youtuber/video/vip', { myUserId: currentUserId, youtuberId: upId });
+                if (r.success) {
+                    YT.toast('加入成功！正在刷新...');
+                    setTimeout(() => location.reload(), 1000);
+                } else {
+                    YT.toast(r.message || '加入失败');
+                }
+            } catch (e) {
+                YT.toast('网络错误：' + e.message);
+            }
+        };
+        return; // 关键：阻断后续所有播放计数、评论加载、推荐加载逻辑
+    }
 
     // 我是 UP 主时，先把自己在这个视频下屏蔽过的人拉下来（按 videoId 过滤，只针对本视频）：
     // 1) 评论按钮才能正确渲染成"已屏蔽" 2) 支持在评论区就地解除屏蔽
@@ -46,25 +113,32 @@
             })
             .catch(() => { /* 拉不到就当没屏蔽过，不影响正常看评论 */ })
         : Promise.resolve();
-        // 新增：已禁止评论的用户ID集合
-        const blockedCommentIds = new Set();
-        const banReady = isUpOwner
-            ? YT.api.get('/api/video/select/my/blocked/users', { upId: currentUserId })
-                .then(r => {
-                    ((r && r.data) || []).forEach(u => {
-                        const uid = String(YT.pick(u, 'blocked_user_id') || YT.pick(u, 'user_id'));
-                        if (uid) blockedCommentIds.add(uid);
-                    });
-                })
-                .catch(() => { /* 拉不到就当没禁止过 */ })
-            : Promise.resolve();
+
+    // 禁言名单（user_block 表，按 UP 主整体生效，不区分视频）。
+    // 这个 Set 以前压根没声明：UP 主一打开评论区，opBtns() 里的
+    // blockedCommentIds.has(...) 就抛 ReferenceError，整条评论渲染直接中断。
+    const blockedCommentIds = new Set();
+    const banReady = isUpOwner
+        ? YT.api.get('/api/video/select/my/blocked/users', { upId: currentUserId })
+            .then(r => {
+                ((r && r.data) || []).forEach(u => {
+                    const uid = String(YT.pick(u, 'blocked_user_id', 'blockedUserId'));
+                    if (uid) blockedCommentIds.add(uid);
+                });
+            })
+            .catch(() => { /* 拉不到就当没禁言过 */ })
+        : Promise.resolve();
 
     document.title = title + ' - YouTube';
     $('#w-title').textContent = title;
     $('#w-stats').textContent = `${YT.fmtNum(YT.pick(video, 'view_count'))} 次观看 · ${YT.fmtFull(YT.pick(video, 'create_time'))}`;
     $('#w-up-name').textContent = upName;
     $('#w-up-id').textContent = 'ID: ' + upId;
-    $('#w-up-av').textContent = upName.slice(0, 1).toUpperCase();
+    // 频道头像：有头像就显示图片，没有才用首字母
+    const upAvatar = String(YT.pick(video, 'uploader_avatar', 'uploaderAvatar') || '');
+    $('#w-up-av').innerHTML = upAvatar
+        ? `<span class="av-fb">${YT.esc(upName.slice(0, 1).toUpperCase())}</span><img src="${YT.esc(YT.mediaUrl(upAvatar))}" alt="" loading="lazy">`
+        : YT.esc(upName.slice(0, 1).toUpperCase());
     $('#w-up').style.cursor = 'pointer';
     $('#w-up').title = '查看 ' + upName + ' 的频道';
     $('#w-up').onclick = () => location.href = 'profile.html?userId=' + encodeURIComponent(upId) + '&name=' + encodeURIComponent(upName);
@@ -117,6 +191,48 @@
             runSilentAudit(); // 兼容老浏览器
         }
     }, 2000);
+    // =========================================================
+
+    // =========================================================
+    // 后台触发一次「被举报评论」的 AI 审核
+    // ---------------------------------------------------------
+    // 后端 POST /api/video/check/reported/comments 负责拉 status=0 的举报 → 送 DeepSeek →
+    // 违规的删评论、其余驳回。这个接口目前没有定时任务，需要有人调一次，否则举报会一直挂着。
+    // 这里跟上面的静默审查一样，在页面空闲时兜底触发；为了不把本地大模型打爆，
+    // 同一个浏览器 10 分钟内只触发一次（时间戳存 localStorage）。
+    // =========================================================
+    const REPORT_AUDIT_KEY = 'yt_report_audit_at';
+    const REPORT_AUDIT_GAP = 10 * 60 * 1000;
+    function runReportedAudit(force) {
+        if (!currentUserId) return;                       // 没登录就别触发，省得白发请求
+        let last = 0;
+        try { last = Number(localStorage.getItem(REPORT_AUDIT_KEY) || 0); } catch (e) { }
+        // force=true 用于"用户刚提交举报"，这时候必须马上送审，不能等 10 分钟节流；
+        // 否则只有"我自己还有待处理举报"时才触发，避免每个路人都在调本地大模型
+        if (!force) {
+            if (!myPendingReports) return;
+            if (Date.now() - last < REPORT_AUDIT_GAP) return;
+        }
+        try { localStorage.setItem(REPORT_AUDIT_KEY, String(Date.now())); } catch (e) { }
+        YT.api.post('/api/video/check/reported/comments').then(r => {
+            // 注意：后端是 Result.success("审核完毕：…") 单参调用 → 摘要文本在 data 里，
+            // message 只会是默认的"操作成功"，所以两个都兜一下
+            const msg = String((r && (r.data || r.message)) || '');
+            console.log('【举报审核】', msg);
+            // 返回形如"审核完毕：待审 N 条，判定违规 M 条并已删除…"，只有真删了评论才提示 + 刷新
+            if (r && r.success && /判定违规 [1-9]/.test(msg)) {
+                YT.toast('有被举报的违规评论已被 AI 删除');
+                loadComments();
+            }
+        }).catch(e => console.warn('【举报审核】请求失败', e));
+    }
+    setTimeout(() => {
+        if (window.requestIdleCallback) {
+            window.requestIdleCallback(() => runReportedAudit(), { timeout: 4000 });
+        } else {
+            runReportedAudit();
+        }
+    }, 4000);
     // =========================================================
 
     // ---------- 关注模块 ----------
@@ -213,7 +329,10 @@
                 ${YT.thumb(v)}
                 <div class="txt">
                     <div class="title">${YT.esc(YT.pick(v, 'title'))}</div>
-                    <div class="sub">${YT.esc(YT.pick(v, 'uploader') || '')}</div>
+                    <div class="sub" style="display:flex; align-items:center; gap:6px;">
+                        ${YT.avatarHtml(YT.pick(v, 'uploader') || '', YT.pick(v, 'uploader_avatar', 'uploaderAvatar'), 'xs')}
+                        <span>${YT.esc(YT.pick(v, 'uploader') || '')}</span>
+                    </div>
                     <div class="sub">${YT.fmtNum(YT.pick(v, 'view_count'))} 次观看</div>
                 </div>
             </div>`).join('') || '<div class="empty" style="padding:20px;">暂无其他视频</div>';
@@ -418,7 +537,11 @@
 
     // ---------- 评论区 ----------
     if (currentUserId) {
-        $('#me-av1').textContent = (localStorage.getItem('nickname') || currentUserId).slice(0, 1).toUpperCase();
+        // 评论框里"我"的头像：有就显示图片，没有才用首字母
+        const myAv = YT.myAvatar();
+        $('#me-av1').innerHTML = myAv
+            ? `<span class="av-fb">${YT.esc((localStorage.getItem('nickname') || currentUserId).slice(0, 1).toUpperCase())}</span><img src="${YT.esc(YT.mediaUrl(myAv))}" alt="" loading="lazy">`
+            : YT.esc((localStorage.getItem('nickname') || currentUserId).slice(0, 1).toUpperCase());
     } else {
         $('#me-av1').textContent = '\uD83D\uDD12';
         $('#me-av1').style.filter = 'grayscale(1)';
@@ -437,21 +560,35 @@
     function opBtns(c, isMine, commentUid) {
         const cid = YT.esc(YT.pick(c, 'comment_id'));
         const cLikeCount = Number(c.like_count || 0);
-        // 读取后端的 my_liked，如果是 1 就是已赞
         const myLiked = Number(c.my_liked || 0) > 0;
 
-        // 根据状态决定颜色和图标
         const color = myLiked ? 'var(--link)' : 'var(--text-secondary)';
         const icon = myLiked ? cmtSvgLiked : cmtSvgLike;
 
-        // 屏蔽按钮：只有「我是这个视频的 UP 主」且「评论不是我自己的」才显示。
-        // 后端是 (up_id, video_id, user_id) 的视频级关系表，所以这里按「本视频」的 shieldedIds 切换。
         const uid = YT.esc(commentUid);
         let shieldBtn = '';
         if (isUpOwner && commentUid && !isMine) {
             shieldBtn = shieldedIds.has(String(commentUid))
                 ? `<span class="op-btn" data-unshield-user="${uid}">已屏蔽</span>`
                 : `<span class="op-btn" data-shield-user="${uid}" data-shield-name="${YT.esc(YT.pick(c, 'commenter') || commentUid)}">屏蔽此人</span>`;
+        }
+
+        // 新增：禁止评论按钮（与屏蔽按钮独立，可以同时存在）
+        let banBtn = '';
+        if (isUpOwner && commentUid && !isMine) {
+            banBtn = blockedCommentIds.has(String(commentUid))
+                ? `<span class="op-btn ban-btn" data-unban-user="${uid}" style="color:var(--danger);">已禁言</span>`
+                : `<span class="op-btn ban-btn" data-ban-user="${uid}" data-ban-name="${YT.esc(YT.pick(c, 'commenter') || commentUid)}">禁止评论</span>`;
+        }
+
+        // 举报按钮 —— 不是自己发的评论都可以举报（屏蔽/禁言只有 UP 主能用，举报对所有登录用户开放）
+        // 已经举报过的（本次会话提交过，或页面加载时从 /select/my/reports 拉到的）直接显示"已举报"
+        let reportBtn = '';
+        if (!isMine && commentUid) {
+            const cidRaw = String(YT.pick(c, 'comment_id'));
+            reportBtn = reportedIds.has(cidRaw)
+                ? `<span class="op-btn" style="opacity:.55;cursor:default;" title="你已举报过这条评论">已举报</span>`
+                : `<span class="op-btn" data-report="${cid}" data-report-name="${YT.esc(YT.pick(c, 'commenter') || commentUid)}">举报</span>`;
         }
 
         return `<div class="ops">
@@ -463,9 +600,246 @@
             ${isMine ? `<span class="op-btn" data-edit="${cid}">修改</span>
                        <span class="op-btn" style="color:var(--danger);" data-del="${cid}">删除</span>` : ''}
             ${shieldBtn}
+            ${banBtn}
+            ${reportBtn}
         </div>`;
     }
 
+    // ---------- 举报视频评论 ----------
+    // 后端：POST /api/video/report  表单参数 commentId / userId / reason / detail
+    // reason 只能取下面六个枚举值，detail 选填且最长 500 字，同一人对同一评论不能重复举报。
+    const REPORT_REASONS = [
+        { value: 'porn', label: '色情低俗', hint: '包含裸露、性暗示或低俗内容' },
+        { value: 'abuse', label: '谩骂攻击', hint: '人身攻击、侮辱、歧视言论' },
+        { value: 'ad', label: '垃圾广告', hint: '推广导流、售卖、诈骗链接' },
+        { value: 'spam', label: '重复刷屏', hint: '无意义复读、大量灌水' },
+        { value: 'illegal', label: '违法有害', hint: '涉恐涉暴、违法违规信息' },
+        { value: 'other', label: '其他', hint: '以上都不符合，请在下方说明' }
+    ];
+    const REPORT_DETAIL_MAX = 500;
+    // 已经举报过的评论：本次页面会话内提交成功后加进来；
+    // 页面加载时还会从服务端把"我在这个视频下举报过的"补进来，刷新后按钮也不会退回"举报"。
+    const reportedIds = new Set();
+    // 我自己还有多少条"待处理"的举报：>0 才值得在页面空闲时去触发一次全局 AI 审核，
+    // 免得每个路过的人都把本地大模型叫起来跑一遍
+    let myPendingReports = 0;
+    const reportsReady = currentUserId
+        ? YT.api.get('/api/video/select/my/reports', { userId: currentUserId, videoId: id })
+            .then(r => {
+                ((r && r.data) || []).forEach(x => {
+                    const cid = String(YT.pick(x, 'commentId', 'comment_id'));
+                    if (cid) reportedIds.add(cid);
+                    if (Number(YT.pick(x, 'status') || 0) === 0) myPendingReports++;
+                });
+            })
+            .catch(() => { /* 拉不到就按没举报过渲染；真的重复举报由后端唯一约束兜底 */ })
+        : Promise.resolve();
+
+    const REPORT_CSS = `
+.yt-report-mask{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;}
+.yt-report-mask.closing{opacity:0;transition:opacity .18s;}
+.yt-report-card{background:var(--surface);color:var(--text-primary);width:100%;max-width:420px;max-height:86vh;overflow:auto;border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.28);}
+.yt-report-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 18px 10px;}
+.yt-report-title{font-size:17px;font-weight:600;line-height:1.4;}
+.yt-report-sub{font-size:12.5px;color:var(--text-secondary);margin-top:4px;word-break:break-all;}
+.yt-report-x{flex:none;background:none;border:none;font-size:22px;line-height:1;color:var(--text-secondary);cursor:pointer;padding:2px 6px;border-radius:6px;}
+.yt-report-x:hover{background:var(--surface-hover);color:var(--text-primary);}
+.yt-report-body{padding:4px 18px 6px;}
+.yt-report-opt{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--border);border-radius:8px;margin-bottom:8px;cursor:pointer;transition:background .15s,border-color .15s;}
+.yt-report-opt:hover{background:var(--surface-hover);}
+.yt-report-opt input{margin:3px 0 0;flex:none;cursor:pointer;}
+.yt-report-opt.sel{border-color:var(--danger);background:var(--surface-2);}
+.yt-report-opt-t{font-size:14px;font-weight:500;}
+.yt-report-opt-h{font-size:12px;color:var(--text-secondary);margin-top:2px;}
+.yt-report-detail{padding:2px 18px 4px;}
+.yt-report-detail textarea{width:100%;box-sizing:border-box;min-height:72px;resize:vertical;padding:8px 10px;font:inherit;font-size:13.5px;color:var(--text-primary);background:var(--bg);border:1px solid var(--border);border-radius:8px;}
+.yt-report-detail textarea:focus{outline:none;border-color:var(--text-tertiary);}
+.yt-report-count{font-size:11.5px;color:var(--text-tertiary);text-align:right;margin-top:3px;}
+.yt-report-foot{display:flex;gap:10px;justify-content:flex-end;padding:12px 18px 18px;}
+.yt-report-btn{font:inherit;font-size:14px;padding:8px 18px;border-radius:20px;border:1px solid var(--border);background:none;color:var(--text-primary);cursor:pointer;}
+.yt-report-btn:hover{background:var(--surface-hover);}
+.yt-report-btn.go{border-color:var(--danger);background:var(--danger);color:#fff;}
+.yt-report-btn.go:hover{background:var(--danger-hover);border-color:var(--danger-hover);}
+.yt-report-btn[disabled]{opacity:.55;cursor:not-allowed;}`;
+
+    function ensureReportCss() {
+        if (document.getElementById('yt-report-style')) return;
+        const st = document.createElement('style');
+        st.id = 'yt-report-style';
+        st.textContent = REPORT_CSS;
+        document.head.appendChild(st);
+    }
+
+    // 打开举报弹层；commentId / commenterName 来自按钮的 data-* 属性
+    function openReportModal(commentId, commenterName) {
+        if (!YT.requireLogin()) return;
+        if (reportedIds.has(String(commentId))) return YT.toast('你已经举报过这条评论了');
+        ensureReportCss();
+
+        const opts = REPORT_REASONS.map((r, i) => `
+            <label class="yt-report-opt" data-value="${r.value}">
+                <input type="radio" name="yt-report-reason" value="${r.value}"${i === 0 ? ' checked' : ''}>
+                <span>
+                    <span class="yt-report-opt-t">${r.label}</span>
+                    <span class="yt-report-opt-h">${r.hint}</span>
+                </span>
+            </label>`).join('');
+
+        const mask = document.createElement('div');
+        mask.className = 'yt-report-mask';
+        mask.innerHTML = `
+            <div class="yt-report-card" role="dialog" aria-modal="true" aria-labelledby="yt-report-title">
+                <div class="yt-report-head">
+                    <div>
+                        <div class="yt-report-title" id="yt-report-title">举报评论</div>
+                        <div class="yt-report-sub">被举报人：${YT.esc(commenterName || '匿名用户')}</div>
+                    </div>
+                    <button class="yt-report-x" type="button" aria-label="关闭">&times;</button>
+                </div>
+                <div class="yt-report-body">${opts}</div>
+                <div class="yt-report-detail">
+                    <textarea maxlength="${REPORT_DETAIL_MAX}" placeholder="补充说明（选填，${REPORT_DETAIL_MAX} 字以内），描述具体问题有助于更快处理"></textarea>
+                    <div class="yt-report-count">0/${REPORT_DETAIL_MAX}</div>
+                </div>
+                <div class="yt-report-foot">
+                    <button class="yt-report-btn" data-act="cancel" type="button">取消</button>
+                    <button class="yt-report-btn go" data-act="submit" type="button">提交举报</button>
+                </div>
+            </div>`;
+        document.body.appendChild(mask);
+
+        const card = mask.querySelector('.yt-report-card');
+        const ta = mask.querySelector('textarea');
+        const counter = mask.querySelector('.yt-report-count');
+        const submitBtn = mask.querySelector('[data-act="submit"]');
+
+        let closed = false;
+        const close = () => {
+            if (closed) return;
+            closed = true;
+            mask.classList.add('closing');
+            document.removeEventListener('keydown', onKey);
+            setTimeout(() => mask.remove(), 180);
+        };
+        function onKey(e) { if (e.key === 'Escape') close(); }
+        document.addEventListener('keydown', onKey);
+        mask.addEventListener('click', e => { if (e.target === mask) close(); });
+        mask.querySelector('.yt-report-x').addEventListener('click', close);
+        mask.querySelector('[data-act="cancel"]').addEventListener('click', close);
+
+        // 选中态样式随单选同步，方便看出当前选了哪一项
+        mask.querySelectorAll('.yt-report-opt').forEach(lb => {
+            const radio = lb.querySelector('input');
+            lb.classList.toggle('sel', radio.checked);
+            radio.addEventListener('change', () => {
+                mask.querySelectorAll('.yt-report-opt').forEach(x => {
+                    x.classList.toggle('sel', x.querySelector('input').checked);
+                });
+            });
+        });
+        ta.addEventListener('input', () => {
+            if (ta.value.length > REPORT_DETAIL_MAX) ta.value = ta.value.slice(0, REPORT_DETAIL_MAX);
+            counter.textContent = `${ta.value.length}/${REPORT_DETAIL_MAX}`;
+        });
+
+        submitBtn.addEventListener('click', async () => {
+            const checked = card.querySelector('input[name="yt-report-reason"]:checked');
+            if (!checked) return YT.toast('请选择举报原因');
+            const detail = ta.value.trim();
+            if (detail.length > REPORT_DETAIL_MAX) return YT.toast(`补充说明不能超过 ${REPORT_DETAIL_MAX} 字`);
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = '提交中…';
+            try {
+                const r = await YT.api.post('/api/video/report', {
+                    commentId, userId: currentUserId, reason: checked.value, detail: detail || null
+                });
+                if (r && r.success) {
+                    reportedIds.add(String(commentId));
+                    // 举报已入库(status=0)，由 DeepSeek 审核后决定删除/驳回
+                    YT.toast('举报已提交，AI 将自动审核；进度可在左侧「举报历史」查看');
+                    refreshReportBtn(commentId);
+                    close();
+                    // 刚提交的举报立刻送审一次（不受 10 分钟节流限制），
+                    // 审核真删了评论会顺势刷新评论区
+                    setTimeout(() => runReportedAudit(true), 800);
+                } else {
+                    // 失败原因（如"不能重复举报""评论不存在或已被删除"）由后端给出，恢复按钮让用户能再操作
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = '提交举报';
+                    YT.toast((r && r.message) || '举报失败，请稍后重试');
+                    if (r && /重复举报/.test(String(r.message || ''))) {
+                        reportedIds.add(String(commentId));
+                        refreshReportBtn(commentId);
+                        close();
+                    }
+                }
+            } catch (e) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = '提交举报';
+                YT.toast('举报失败：' + (e.message || '网络错误'));
+            }
+        });
+    }
+
+    // 举报成功后把该条评论上的按钮就地改成"已举报"，避免整块刷新评论区
+    function refreshReportBtn(commentId) {
+        document.querySelectorAll(`.comment [data-report="${CSS.escape(commentId)}"]`).forEach(el => {
+            el.textContent = '已举报';
+            el.removeAttribute('data-report');
+            el.style.opacity = '.6';
+            el.style.pointerEvents = 'none';
+        });
+    }
+    /**
+     * @param {string} upId
+     * @param {string} blockedUserId
+     * @since 2026/11/05/17:16
+     * 视频评论区禁言操作
+     * @功能 禁止某人评论我的视频与解除禁言
+     *
+     *
+     *
+     * **/
+
+    async function blockUserFromComment(upId, blockedUserId) {
+        try {
+            const res = await YT.api.post('/api/video/ban/comment', {
+                upId: upId,
+                userId: blockedUserId
+            });
+
+            if (res.success) {
+                YT.toast('已禁止该用户评论你的视频');
+            } else {
+                YT.toast(res.message || '操作失败');
+            }
+            return res;
+        } catch (err) {
+            console.error('禁止评论失败:', err);
+            YT.toast('网络错误，请稍后重试');
+        }
+    }
+
+    // 取消禁止
+    async function unblockUserFromComment(upId, blockedUserId) {
+        try {
+            const res = await YT.api.post('/api/video/unban/comment', {
+                upId: upId,
+                userId: blockedUserId
+            });
+
+            if (res.success) {
+                YT.toast('已恢复该用户评论权限');
+            } else {
+                YT.toast(res.message || '操作失败');
+            }
+            return res;
+        } catch (err) {
+            console.error('取消禁止失败:', err);
+            YT.toast('网络错误，请稍后重试');
+        }
+    }
     function item(c, isReply) {
         const cid = String(YT.pick(c, 'comment_id'));
         const who = String(YT.pick(c, 'commenter') || YT.pick(c, 'user_id') || '匿名用户');
@@ -476,13 +850,15 @@
         const roPh = currentUserId ? `回复 ${YT.esc(who)}…` : '登录后即可回复…';
         const rootAttr = isReply ? ` data-root="${YT.esc(cid)}"` : '';
         const av = String(YT.pick(c, 'commenter_avatar', 'commenterAvatar') || '');
-        const avInner = av ? `<img src="${YT.mediaUrl(av)}" alt="">` : YT.esc(who.slice(0, 1).toUpperCase());
+        const avInner = av
+            ? `<span class="av-fb">${YT.esc(who.slice(0, 1).toUpperCase())}</span><img src="${YT.mediaUrl(av)}" alt="" loading="lazy">`
+            : YT.esc(who.slice(0, 1).toUpperCase());
         return `
         <div class="comment${isReply ? ' is-reply' : ''}" data-cid="${YT.esc(cid)}" data-who="${YT.esc(who)}" data-uid="${YT.esc(commentUid)}"${rootAttr}>
             <span class="avatar">${avInner}</span>
             <div class="body">
                 <div class="who">@${YT.esc(who)}<span class="time">${YT.timeAgo(YT.pick(c, 'create_time'))}</span></div>
-                <div class="text">${YT.esc(YT.pick(c, 'contents'))}</div>
+                <div class="text">${YT.esc(YT.pick(c, 'contents'))}${YT.commentEmoji.html(c)}</div>
                 ${opBtns(c, isMine, commentUid)}
                 ${isReply ? '' : `<button class="toggle-replies" data-toggle="${YT.esc(cid)}" hidden></button>`}
                 <div class="edit-form" style="display:none;"></div>
@@ -490,6 +866,7 @@
                     <textarea placeholder="${roPh}" rows="2"${roAttr} style="width:100%;font-family:inherit;font-size:13px;border:1px solid var(--input-border);border-radius:8px;padding:8px;outline:none;background:var(--input-bg);color:var(--text-primary);"></textarea>
                     <div class="cf-btns" style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
                         <button class="btn sm" data-cancel-reply>取消</button>
+                        <button class="btn sm" data-reply-emoji data-cmt-emoji-btn title="添加表情">☺ 表情</button>
                         <button class="btn sm primary" data-send-reply="${YT.esc(cid)}">回复</button>
                     </div>
                 </div>
@@ -513,8 +890,9 @@
 
     async function loadComments() {
         list.innerHTML = '<div class="empty" style="padding:20px;">加载评论…</div>';
-        // 我是 UP 主时，先等屏蔽名单到位再渲染，否则"屏蔽/已屏蔽"按钮会先画错再闪一次
-        await Promise.all([shieldReady, banReady]);
+        // 我是 UP 主时，先等屏蔽名单/禁言名单到位再渲染，否则按钮会先画错再闪一次；
+        // reportsReady 也要等：不然"已举报"的评论会先显示成"举报"，点下去后端报"不能重复举报"
+        await Promise.all([shieldReady, banReady, reportsReady]);
         let data = [];
         try {
             // 加上 currentUserId 传给后端
@@ -548,15 +926,30 @@
         groups.forEach((arr, rid) => mountReplies(rid, arr));
     }
 
-    $('#root-cancel').onclick = () => { $('#root-content').value = ''; };
+    const rootForm = $('#root-form');
+    $('#root-emoji-btn').addEventListener('click', e => {
+        YT.commentEmoji.open(e.currentTarget, row => YT.commentEmoji.setPending(rootForm, row));
+    });
+    $('#root-cancel').onclick = () => {
+        $('#root-content').value = '';
+        YT.commentEmoji.setPending(rootForm, null);
+    };
     $('#root-submit').onclick = async () => {
         if (!YT.requireLogin()) return;
         const content = $('#root-content').value.trim();
-        if (!content) return YT.toast('评论内容不能为空');
-        const r = await YT.api.post('/api/video/add/my/comments', {
-            commentId: YT.randId(), videoId: id, userId: currentUserId, content, parentId: null
-        });
-        if (r.success) { $('#root-content').value = ''; YT.toast('评论成功'); loadComments(); }
+        const emoji = YT.commentEmoji.getPending(rootForm);
+        if (!content && !emoji) return YT.toast('评论内容不能为空');
+        const base = { commentId: YT.randId(), videoId: id, userId: currentUserId, content, parentId: null };
+        const r = emoji
+            ? await YT.api.post('/api/video/add/comment/emoji', {
+                ...base, emojiId: emoji.emojiId, emojiOwner: emoji.emojiOwner
+            })
+            : await YT.api.post('/api/video/add/my/comments', base);
+        if (r.success) {
+            $('#root-content').value = '';
+            YT.commentEmoji.setPending(rootForm, null);
+            YT.toast('评论成功'); loadComments();
+        }
         //判断用户是否 @ 了 DeepSeek
         if (content.includes('@DeepSeek')) triggerDeepSeekAnswer(id);
         else YT.toast(r.message || '评论失败');
@@ -698,6 +1091,31 @@
             return;
         }
 
+        // 新增：禁止/解除禁止评论
+        if (cid.banUser || cid.unbanUser) {
+            if (!isUpOwner) return;
+            const uid = String(cid.banUser || cid.unbanUser);
+            if (!uid) return;
+            const banning = !!cid.banUser;
+            const nm = cid.banName || uid;
+            if (!confirm(banning
+                ? `确定禁止 @${nm} 评论你的视频吗？TA 仍可以观看视频，但无法发表评论。`
+                : `确定解除对 @${nm} 的禁言吗？解除后 TA 可以重新评论。`)) return;
+            try {
+                const res = banning
+                    ? await blockUserFromComment(currentUserId, uid)
+                    : await unblockUserFromComment(currentUserId, uid);
+                if (res && res.success) {
+                    if (banning) blockedCommentIds.add(uid); else blockedCommentIds.delete(uid);
+                    YT.toast(res.message || (banning ? '已禁止评论' : '已解除禁言'));
+                    loadComments();
+                }
+            } catch (e) {
+                YT.toast((banning ? '禁止失败：' : '解除禁言失败：') + (e.message || '网络错误'));
+            }
+            return;
+        }
+
         if (cid.toggle) {
             const root = t.closest('.comment');
             const box = root.querySelector(`:scope > .body > [data-replies="${CSS.escape(cid.toggle)}"]`);
@@ -724,21 +1142,34 @@
         }
         if (cid.cancelReply !== undefined) { t.closest('.reply-form').classList.remove('open'); return; }
 
+        // 回复框的表情按钮：与顶级评论共用一个浮层，选中的表情挂在对应 reply-form 上
+        if (cid.replyEmoji !== undefined) {
+            const box = t.closest('.reply-form');
+            if (!box) return;
+            YT.commentEmoji.open(t, row => YT.commentEmoji.setPending(box, row));
+            return;
+        }
+
         if (cid.sendReply) {
             if (!YT.requireLogin()) return;
             const form = t.closest('.reply-form');
             const ta = form.querySelector('textarea');
             let content = ta.value.trim();
-            if (!content) return YT.toast('回复不能为空');
+            const emoji = YT.commentEmoji.getPending(form);
+            if (!content && !emoji) return YT.toast('回复不能为空');
             const target = t.closest('.comment');
             if (target.classList.contains('is-reply')) {
                 const who = target.dataset.who || '';
                 if (who && !content.startsWith('@' + who)) content = `@${who} ${content}`;
             }
-            const r = await YT.api.post('/api/video/add/my/comments', {
-                commentId: YT.randId(), videoId: id, userId: currentUserId, content, parentId: cid.sendReply
-            });
+            const base = { commentId: YT.randId(), videoId: id, userId: currentUserId, content, parentId: cid.sendReply };
+            const r = emoji
+                ? await YT.api.post('/api/video/add/comment/emoji', {
+                    ...base, emojiId: emoji.emojiId, emojiOwner: emoji.emojiOwner
+                })
+                : await YT.api.post('/api/video/add/my/comments', base);
             if (r.success) { ta.value = '';
+                YT.commentEmoji.setPending(form, null);
                 form.classList.remove('open');
                 YT.toast('回复成功');
                 loadComments();
@@ -748,6 +1179,12 @@
                 }
             }
             else YT.toast(r.message || '回复失败');
+            return;
+        }
+
+        // 举报评论：点击"举报"打开原因选择弹层
+        if (cid.report) {
+            openReportModal(String(cid.report), cid.reportName || '');
             return;
         }
 

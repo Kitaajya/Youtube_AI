@@ -87,6 +87,8 @@ const YT = (() => {
     function logout() {
         localStorage.removeItem('userId');
         localStorage.removeItem('nickname');
+        // 头像缓存一并清掉：否则同浏览器换账号登录时会串号显示上一个人的头像
+        localStorage.removeItem('avatar');
         location.href = 'index.html';
     }
 
@@ -117,6 +119,128 @@ const YT = (() => {
         const name = p.split(/[\\/]/).pop().replace(/[?#].*$/, '');
         return name ? '/videos/' + encodeURIComponent(name) : '';
     }
+
+    // ---------- 评论表情（watch.html / shorts.html 共用） ----------
+    // get/all/comments 与 select/parent/comments 现在会返回 emoji_url；没有该字段就是纯文字评论。
+    function commentEmojiHtml(row) {
+        const url = String(pick(row, 'emoji_url', 'emojiUrl') || '');
+        if (!url) return '';
+        return `<div class="cmt-emoji-box"><img class="cmt-emoji" src="${esc(url)}" alt="表情" loading="lazy"></div>`;
+    }
+
+    // 全页一个浮层：任何输入框的表情按钮都可以 open(anchor, onPick)
+    const commentEmoji = (() => {
+        let panel = null, rows = null, pickCb = null, lastAnchor = null;
+
+        function close() { if (panel) panel.hidden = true; }
+        function ensure() {
+            if (panel) return panel;
+            panel = document.createElement('div');
+            panel.className = 'cmt-emoji-pop';
+            panel.hidden = true;
+            document.body.appendChild(panel);
+            panel.addEventListener('click', e => {
+                const cell = e.target.closest('[data-ce-id]');
+                if (!cell) return;
+                close();
+                if (pickCb) pickCb({
+                    emojiId: cell.dataset.ceId,
+                    emojiOwner: cell.dataset.ceOwner || 'official',
+                    url: cell.dataset.ceUrl,
+                    name: cell.title || ''
+                });
+            });
+            document.addEventListener('click', e => {
+                if (panel && !panel.hidden && !panel.contains(e.target)
+                    && !e.target.closest('[data-cmt-emoji-btn]')) close();
+            });
+            return panel;
+        }
+
+        async function open(anchor, cb) {
+            const p = ensure();
+            if (!p.hidden && lastAnchor === anchor) { close(); return; }  // 同一按钮再点 = 关闭
+            lastAnchor = anchor;                                          // 换输入框则直接切过去
+            pickCb = cb;
+            const r = anchor.getBoundingClientRect();
+            p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 320)) + 'px';
+            p.style.top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - 250)) + 'px';
+            p.hidden = false;
+            if (rows) return;
+            p.innerHTML = '<div class="cmt-emoji-empty">表情加载中…</div>';
+            try {
+                const me = user();
+                const res = await api.get('/api/private_message/emoji/list', me ? { me: me.userId } : {});
+                rows = Array.isArray(res.data) ? res.data : [];
+                if (!rows.length) { p.innerHTML = '<div class="cmt-emoji-empty">暂无可用表情</div>'; return; }
+                p.innerHTML = rows.map(e => {
+                    const url = String(pick(e, 'url') || '');
+                    if (!url) return '';
+                    const id = String(pick(e, 'emojiId', 'emoji_id') || '');
+                    const owner = String(pick(e, 'emojiOwner', 'emoji_owner') || 'official');
+                    const name = String(pick(e, 'name') || '表情');
+                    return `<button type="button" class="cmt-emoji-cell" data-ce-id="${esc(id)}" data-ce-owner="${esc(owner)}" data-ce-url="${esc(url)}" title="${esc(name)}"><img src="${esc(url)}" alt="${esc(name)}" loading="lazy"></button>`;
+                }).join('');
+            } catch (err) {
+                rows = null;
+                p.innerHTML = `<div class="cmt-emoji-empty">表情加载失败：${esc(err.message)}</div>`;
+            }
+        }
+
+        // 选中的表情挂在表单 DOM 上：发送时取回，成功后清掉
+        function setPending(form, row) {
+            const host = form.querySelector('.cf-btns') || form;
+            let box = host.querySelector('.cmt-emoji-pending');
+            if (!row) { if (box) box.remove(); form._pendingEmoji = null; return; }
+            if (!box) {
+                box = document.createElement('span');
+                box.className = 'cmt-emoji-pending';
+                host.appendChild(box);
+            }
+            box.innerHTML = `<img src="${esc(row.url)}" alt=""><button type="button" title="移除表情">×</button>`;
+            box.querySelector('button').onclick = () => setPending(form, null);
+            form._pendingEmoji = row;
+        }
+        const getPending = form => form._pendingEmoji || null;
+
+        return { open, close, setPending, getPending, html: commentEmojiHtml };
+    })();
+    // ---------- 头像 ----------
+    // 全站统一用这个函数渲染头像：有头像地址就出图片，没有就退回首字母。
+    // 首字母用 .av-fb 垫在图片下面（见 style.css），所以图片 404 时自动露出首字母，
+    // 不会出现"裂图"或空白圆圈，也不需要任何 onerror 内联脚本。
+    function avatarHtml(name, avatarPath, extraClass) {
+        const nm = String(name || '').trim();
+        const initial = (nm.slice(0, 1) || '?').toUpperCase();
+        const url = avatarPath ? mediaUrl(String(avatarPath)) : '';
+        const cls = 'avatar' + (extraClass ? ' ' + extraClass : '');
+        if (!url) return `<span class="${cls}">${esc(initial)}</span>`;
+        return `<span class="${cls}"><span class="av-fb">${esc(initial)}</span><img src="${esc(url)}" alt="" loading="lazy"></span>`;
+    }
+
+    // 当前登录用户的头像地址：上传头像 / 打开个人主页时写进 localStorage.avatar。
+    // 没缓存过就先渲染首字母，再由 refreshMyAvatar() 去后端补一次，这样顶栏在
+    // 任何页面都能直接显示头像，不用先跑去个人主页"激活"。
+    function myAvatar() {
+        try { return localStorage.getItem('avatar') || ''; } catch (e) { return ''; }
+    }
+    let myAvatarBusy = false;
+    async function refreshMyAvatar() {
+        const u = user();
+        if (!u || myAvatar() || myAvatarBusy) return;
+        myAvatarBusy = true;
+        try {
+            const r = await api.get('/api/user/select/avatar', { userId: u.userId });
+            const row = r && Array.isArray(r.data) ? r.data[0] : null;
+            const av = row ? pick(row, 'avatar') : '';
+            if (!av) return;
+            try { localStorage.setItem('avatar', av); } catch (e) { /* 隐私模式忽略 */ }
+            const el = document.getElementById('yt-me-av');
+            if (el) el.outerHTML = avatarHtml(u.nickname, av);
+        } catch (e) { /* 后端不可用就让首字母顶着 */ }
+        finally { myAvatarBusy = false; }
+    }
+
     // 视频封面：能取到播放地址时用视频首帧，取不到时退回纯色占位
     // 视频封面：优先用 cover_path（用户选的帧），没有则回退到视频首帧
     //就这一个函数。 首页/侧栏/搜索的结果都会自动优先显示封面。
@@ -143,9 +267,16 @@ const YT = (() => {
         if (s < 60) return '刚刚';
         if (s < 3600) return Math.floor(s / 60) + ' 分钟前';
         if (s < 86400) return Math.floor(s / 3600) + ' 小时前';
-        if (s < 86400 * 30) return Math.floor(s / 86400) + ' 天前';
-        if (s < 86400 * 365) return Math.floor(s / (86400 * 30)) + ' 个月前';
-        return Math.floor(s / (86400 * 365)) + ' 年前';
+        // 一周内保留相对时间；超过 7 天改为具体日期（与 YouTube 一致）
+        // 用整数天数判断，避免毫秒误差把「7 天前」误算成具体日期
+        const days = Math.floor(s / 86400);
+        if (days <= 7) return days + ' 天前';
+        const m = d.getMonth() + 1;
+        const day = d.getDate();
+        // 今年只显示「X月X日」，往年补上年份
+        return d.getFullYear() === new Date().getFullYear()
+            ? `${m}月${day}日`
+            : `${d.getFullYear()}年${m}月${day}日`;
     }
     function fmtNum(n) {
         n = Number(n || 0);
@@ -384,9 +515,15 @@ const YT = (() => {
             text = text.substring(who.length + 1).trim();
         }
 
+        // 有头像就用头像当图标（YouTube 也是这么做的），没有才用类型图标
+        const av = String(pick(n, 'avatar') || '');
+        const lead = av
+            ? `<span class="nt-av">${avatarHtml(who, av)}</span>`
+            : `<span class="nt-ic" style="display:flex; align-items:center; justify-content:center;">${t.icon}</span>`;
+
         return `
         <div class="nt-item ${unread ? 'unread' : ''}"${href ? ` data-href="${esc(href)}"` : ''}>
-            <span class="nt-ic" style="display:flex; align-items:center; justify-content:center;">${t.icon}</span>
+            ${lead}
             <div class="nt-txt">
                 <div class="nt-line">${whoHtml}${esc(text || t.label)}</div>
                 <div class="nt-time">${esc(timeAgo(pick(n, 'create_time')) || '')}</div>
@@ -497,6 +634,7 @@ const YT = (() => {
         const isYou = page === 'profile.html';
         const isHistory = page === 'history.html';
         const isShorts = page === 'shorts.html';
+        const isReports = page === 'reports.html';
         const item = (icon, label, opts) => {
             opts = opts || {};
             let h = '<a class="sb-item' + (opts.active ? ' active' : '') + '"';
@@ -533,7 +671,7 @@ const YT = (() => {
             + item(IC.kids, 'YouTube Kids', { toast: 'YouTube Kids 暂未开放' })
             + '</div>'
             + '<div class="sb-sec">'
-            + item(IC.flag, '举报历史', { toast: '举报历史暂未开放' })
+            + item(IC.flag, '举报历史', { href: 'reports.html', active: isReports })
             + '</div>'
             + '</div>';
     }
@@ -622,11 +760,12 @@ const YT = (() => {
                     </div>
                     <div class="menu-wrap">
                         <button class="icon-btn" id="yt-menu-btn" style="width:auto;padding:0 4px;">
-                            <span class="avatar">${esc((u.nickname || u.userId).slice(0, 1).toUpperCase())}</span>
+                            <span id="yt-me-av">${avatarHtml(u.nickname || u.userId, myAvatar())}</span>
                         </button>
                         <div class="menu" id="yt-menu">
                             <div class="m-name">${esc(u.nickname)}<br><span style="color:var(--text-tertiary);font-size:12px;">ID: ${esc(u.userId)}</span></div>
                             <a href="profile.html">我的频道</a>
+                            <a href="accounts.html">切换账号</a>
                             <a href="message.html">私信</a>
                             <a href="upload.html">上传视频</a>
                             <a href="dynamic.html">我的动态</a>
@@ -715,6 +854,7 @@ const YT = (() => {
         if (typeof YT_THEME !== 'undefined') YT_THEME.bind();
         bindSbToggle();
         ntBind();          // 铃铛只在登录态下渲染出来，未登录时函数内部自动跳过
+        refreshMyAvatar(); // 本地没缓存头像时，去后端补一张，顶栏任何页面都能显示
     }
 
     document.addEventListener('DOMContentLoaded', renderHeader);
@@ -722,6 +862,7 @@ const YT = (() => {
     document.addEventListener('DOMContentLoaded', () => { maybeBirthdayCard().catch(() => { }); });
 
     return { api, randId, user, requireLogin, logout, esc, pick, mediaUrl, thumb, timeAgo, fmtNum,
-        fmtFull, toast, safeFrom, currentPath, FROM_KEY, IC, todayMD, isBirthdayToday, birthdayOf };})();
+        fmtFull, toast, safeFrom, currentPath, FROM_KEY, IC, todayMD, isBirthdayToday, birthdayOf,
+        avatarHtml, myAvatar, refreshMyAvatar, commentEmoji };})();
 //截止2026/10/16/8:34，我已经修复了通知红点bug，以上的红点bug注释作废
 //2026/10/21/14:48 修复通知图标丢失及文字重复问题

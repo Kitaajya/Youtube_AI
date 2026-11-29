@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>举报历史 - YouTube</title>
+    <link rel="stylesheet" href="/css/vars.css">
+    <script>(function(){try{var s=localStorage.getItem('yt-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+    <link rel="stylesheet" href="/css/dark.css">
+    <link rel="stylesheet" href="/css/style.css?v=10">
+    <style>.rep-bar{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:0 0 16px;display:flex}.rep-stat{color:var(--text-secondary);font-size:13px}.rep-item{border:1px solid var(--border);background:var(--surface);border-radius:10px;margin-bottom:10px;padding:12px 14px}.rep-top{flex-wrap:wrap;align-items:center;gap:8px;display:flex}.rep-reason{font-size:14px;font-weight:600}.rep-chip{white-space:nowrap;border:1px solid;border-radius:10px;padding:2px 8px;font-size:11.5px}.rep-chip.wait{color:#e6a23c}.rep-chip.pass{color:var(--ok)}.rep-chip.rej{color:var(--text-tertiary)}.rep-time{color:var(--text-tertiary);margin-left:auto;font-size:12px}.rep-quote{border-left:3px solid var(--border);background:var(--surface-2);white-space:pre-wrap;word-break:break-word;color:var(--text-primary);border-radius:6px;margin-top:8px;padding:8px 10px;font-size:13px;line-height:1.6}.rep-quote.gone{color:var(--text-tertiary);font-style:italic}.rep-detail{color:var(--text-secondary);word-break:break-word;margin-top:6px;font-size:12.5px}.rep-foot{color:var(--text-tertiary);flex-wrap:wrap;gap:14px;margin-top:8px;font-size:12.5px;display:flex}.rep-foot a{color:var(--link);text-decoration:none}.rep-foot a:hover{text-decoration:underline}</style>
+</head>
+<body>
+    <div id="app-header"></div>
+
+    <div class="page">
+        <div class="page-title">举报历史</div>
+        <div class="note">
+            举报提交后由 <b>DeepSeek 自动审核</b>：判定违规的评论会被删除，其余举报标记为「已驳回」。
+            <br>
+            提示：违规评论被删除时，对应的举报记录会随外键 <code>ON DELETE CASCADE</code> 一起清除，
+            所以这里主要看到的是「待处理」和「已驳回」两类记录。
+        </div>
+
+        <div class="rep-bar">
+            <div class="rep-stat" id="rep-stat">加载中…</div>
+            <button class="btn primary" id="rep-audit" type="button">🤖 立即审核待处理举报</button>
+        </div>
+
+        <div id="rep-list"></div>
+        <div class="empty" id="rep-empty" style="display:none;">你还没有举报过任何评论</div>
+    </div>
+
+    <script src="/js/theme.js?v=1"></script>
+    <script src="/js/common.js?v=22"></script>
+    <script src="/js/reports.js?v=1"></script>
+</body>
+</html>

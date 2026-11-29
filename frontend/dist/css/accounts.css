@@ -1,0 +1,200 @@
+/* ===== 账号与小号管理页（accounts.html）=====
+ * 只用 vars.css 里的主题变量，深色模式由 dark.css 自动接管；
+ * 少量需要区分主题的底色（标签、主账号描边）在文件末尾用 html[data-theme="dark"] 补一份。
+ */
+.acc-page { max-width: 920px; }
+
+.acc-title-row {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 4px;
+}
+.acc-title-row .page-title { margin-bottom: 0; }
+
+.acc-lead {
+    font-size: 14px; line-height: 1.8;
+    color: var(--text-secondary);
+    margin: 10px 0 20px; max-width: 760px;
+}
+
+/* ---------- 卡片外壳 ---------- */
+.acc-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 18px 20px;
+}
+
+/* ---------- 手机号 + 名额 ---------- */
+.acc-summary {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 24px; flex-wrap: wrap;
+}
+.acc-lbl { font-size: 12px; color: var(--text-tertiary); letter-spacing: .5px; }
+.acc-phone {
+    margin-top: 6px;
+    font-size: 19px; font-weight: 500; letter-spacing: 1.5px;
+    font-variant-numeric: tabular-nums;
+}
+.acc-progress { flex: 1; min-width: 180px; max-width: 280px; }
+.acc-progress .acc-lbl { text-align: right; }
+.acc-count { text-align: right; font-size: 20px; font-weight: 600; line-height: 1.2; }
+.acc-count-max { font-size: 13px; font-weight: 400; color: var(--text-tertiary); margin-left: 2px; }
+.acc-bar {
+    margin-top: 8px; height: 6px; border-radius: 3px;
+    background: var(--surface-3); overflow: hidden;
+}
+.acc-bar-fill {
+    height: 100%; width: 0; border-radius: 3px;
+    background: var(--link);
+    transition: width .28s ease;
+}
+.acc-bar-fill.full { background: var(--danger); }
+
+/* ---------- 列表 ---------- */
+.acc-sec-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 12px; margin: 26px 0 12px;
+}
+.acc-sec-head h2 { font-size: 16px; font-weight: 500; }
+.acc-sec-tip { font-size: 12px; color: var(--text-tertiary); }
+
+.acc-list { display: flex; flex-direction: column; gap: 10px; }
+
+.acc-item {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+}
+.acc-item.is-main { border-color: rgba(6, 95, 212, .38); }
+.acc-item.acc-err { color: var(--text-secondary); font-size: 13px; justify-content: space-between; }
+
+.acc-av { flex-shrink: 0; }
+.acc-av .avatar { width: 48px; height: 48px; font-size: 19px; }
+
+.acc-info { flex: 1; min-width: 0; }
+.acc-name-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.acc-name { font-size: 15px; font-weight: 500; word-break: break-all; }
+.acc-meta {
+    margin-top: 5px; font-size: 12px; color: var(--text-secondary);
+    word-break: break-all;
+}
+.acc-badge {
+    flex-shrink: 0;
+    font-size: 11px; line-height: 18px; padding: 0 8px;
+    border-radius: 9px;
+    background: var(--surface-2); color: var(--text-secondary);
+}
+.acc-badge.main { background: rgba(6, 95, 212, .12); color: var(--link); }
+.acc-badge.me { background: rgba(26, 137, 23, .14); color: var(--ok); }
+
+.acc-ops { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.acc-ops .btn { flex-shrink: 0; }
+.acc-ops .btn.del { color: var(--danger); }
+.acc-ops .btn.del:hover { background: rgba(255, 0, 0, .08); }
+/* 「切换登录」是这张卡上的主动作，用链接色点一下注意力，但不抢「查看频道」的位置 */
+.acc-ops .btn.switch { color: var(--link); }
+.acc-ops .btn.switch:hover { background: rgba(6, 95, 212, .10); }
+.acc-lock { font-size: 12px; color: var(--text-tertiary); white-space: nowrap; }
+
+/* 空位提示 */
+.acc-slot {
+    display: flex; align-items: center; gap: 10px;
+    padding: 16px;
+    border: 1px dashed var(--border);
+    border-radius: 14px;
+    color: var(--text-tertiary); font-size: 13px;
+}
+
+/* 加载骨架 */
+.acc-skel {
+    height: 78px; border-radius: 14px;
+    background: linear-gradient(90deg, var(--surface) 25%, var(--surface-2) 37%, var(--surface) 63%);
+    background-size: 400% 100%;
+    animation: acc-shine 1.3s ease infinite;
+}
+@keyframes acc-shine {
+    0% { background-position: 100% 50%; }
+    100% { background-position: 0 50%; }
+}
+
+/* ---------- 添加小号表单 ---------- */
+.acc-form { margin-top: 24px; }
+.acc-form-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    gap: 12px; margin-bottom: 14px;
+}
+.acc-form-head h2 { font-size: 16px; font-weight: 500; }
+.acc-limit { font-size: 12px; color: var(--text-tertiary); }
+
+.acc-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 18px;
+}
+.acc-grid .field { margin-bottom: 14px; }
+@media (max-width: 720px) {
+    .acc-grid { grid-template-columns: 1fr; }
+    .acc-summary { gap: 16px; }
+    .acc-progress { max-width: none; }
+}
+
+.acc-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 14px; flex-wrap: wrap; margin-top: 4px;
+}
+.acc-phone-lock { font-size: 12px; color: var(--text-tertiary); }
+.acc-phone-lock b { color: var(--text-secondary); font-weight: 500; letter-spacing: .5px; }
+
+/* 名额已满：整块置灰，避免用户白填一遍再被后端拦下 */
+.acc-form.is-full .acc-grid,
+.acc-form.is-full .acc-foot { opacity: .55; }
+.acc-form.is-full .acc-grid input { cursor: not-allowed; }
+
+/* ---------- 删除确认弹窗 ---------- */
+.acc-modal {
+    position: fixed; inset: 0; z-index: 300;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, .55);
+    padding: 20px;
+}
+.acc-modal-box {
+    width: 100%; max-width: 430px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    box-shadow: var(--shadow-menu);
+    padding: 22px;
+}
+.acc-modal-head { font-size: 17px; font-weight: 500; margin-bottom: 12px; }
+.acc-modal-body p { font-size: 14px; line-height: 1.7; word-break: break-all; }
+.acc-modal-warn {
+    margin-top: 12px; padding: 10px 12px;
+    font-size: 13px; line-height: 1.7;
+    background: var(--note-bg); border: 1px solid var(--note-border);
+    color: var(--note-fg) !important;
+    border-radius: 10px;
+}
+.acc-modal-chk { margin-top: 14px; font-size: 13px; color: var(--text-secondary); }
+.acc-modal-chk label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.acc-modal-chk input { width: 16px; height: 16px; accent-color: var(--danger); }
+.acc-modal-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+
+/* ---------- 深色模式微调 ---------- */
+html[data-theme="dark"] .acc-item.is-main { border-color: rgba(62, 166, 255, .45); }
+html[data-theme="dark"] .acc-badge.main { background: rgba(62, 166, 255, .16); }
+html[data-theme="dark"] .acc-badge.me { background: rgba(74, 191, 82, .16); }
+html[data-theme="dark"] .acc-ops .btn.del:hover { background: rgba(255, 78, 69, .14); }
+html[data-theme="dark"] .acc-ops .btn.switch:hover { background: rgba(62, 166, 255, .16); }
+html[data-theme="dark"] .acc-modal { background: rgba(0, 0, 0, .68); }
+
+/* 出错提示里的「改用「xxx」」快捷链接（输入法吞字 / 重名时的补救） */
+#acc-form-tip a,
+.tip a#acc-use-sug {
+    color: var(--link);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    white-space: nowrap;
+}
+#acc-form-tip a:hover { color: var(--link-hover); }
