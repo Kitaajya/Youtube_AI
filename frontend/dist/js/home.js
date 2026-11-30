@@ -23,7 +23,38 @@
     const grid = document.getElementById('grid');
     const empty = document.getElementById('empty');
     const chips = document.getElementById('chips');
+    const userResults = document.getElementById('user-results');
     const q = new URLSearchParams(location.search).get('q');
+
+    // 用户搜索结果卡片：头像 + 昵称 + 用户名，点击进 TA 的频道
+    function userCard(usr) {
+        const uid = YT.pick(usr, 'userId', 'user_id');
+        const nick = YT.pick(usr, 'nickname') || uid;
+        const uname = YT.pick(usr, 'username') || '';
+        const av = YT.pick(usr, 'avatar');
+        return `<a class="user-card" href="profile.html?userId=${encodeURIComponent(uid)}&name=${encodeURIComponent(nick)}">
+            ${YT.avatarHtml(nick, av)}
+            <span class="user-card-info">
+                <span class="user-card-nick">${YT.esc(nick)}</span>
+                <span class="user-card-name">@${YT.esc(uname || uid)}</span>
+            </span>
+        </a>`;
+    }
+    async function loadUsers(kw) {
+        if (!userResults) return;
+        if (!kw) { userResults.style.display = 'none'; userResults.innerHTML = ''; return; }
+        try {
+            const res = await YT.api.get('/api/user/search', { keyword: kw });
+            const list = Array.isArray(res.data) ? res.data : [];
+            if (!list.length) { userResults.style.display = 'none'; userResults.innerHTML = ''; return; }
+            const head = `<div class="user-results-title">用户</div><div class="user-results-list">${list.map(userCard).join('')}</div>`;
+            userResults.innerHTML = head;
+            userResults.style.display = 'block';
+        } catch (e) {
+            userResults.style.display = 'none';
+            userResults.innerHTML = '';
+        }
+    }
 
     function renderChips(cats) {
         chips.innerHTML = '';
@@ -106,6 +137,7 @@
     async function load(kw) {
         empty.style.display = 'none';
         grid.innerHTML = '<div class="empty">加载中…</div>';
+        const usersP = loadUsers(kw || null);   // 并行加载用户结果，与视频搜索互不影响
         try {
             let res;
             if (kw) {
@@ -116,10 +148,15 @@
                 });
             }
             const list = Array.isArray(res.data) ? res.data : [];
+            await usersP;   // 等用户结果就绪后再决定是否显示"没有找到"
             if (!list.length) {
                 grid.innerHTML = '';
                 if (kw) {
-                    empty.textContent = `没有找到与「${kw}」相关的视频`;
+                    // 若上方已有用户结果，这里不重复强调"没有找到"
+                    const hasUsers = userResults && userResults.style.display !== 'none' && userResults.innerHTML.trim();
+                    empty.textContent = hasUsers
+                        ? `没有找到与「${kw}」相关的视频，试试点击上方用户`
+                        : `没有找到与「${kw}」相关的视频`;
                 } else {
                     empty.innerHTML = '<div class="start-card">'
                         + '<div class="sc-t">试试搜索，开始使用</div>'

@@ -748,3 +748,22 @@ html.has-sb[data-sb="mini"] body { padding-left: 72px; }
     border: none; background: transparent; cursor: pointer;
     color: var(--text-secondary); font-size: 14px; line-height: 1;
 }
+/* ===== 搜索结果：用户区 ===== */
+.user-results { padding: 16px 32px 4px; }
+.user-results-title { font-size: 16px; font-weight: 500; margin-bottom: 12px; }
+.user-results-list {
+    display: flex; gap: 12px; flex-wrap: wrap;
+}
+.user-card {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 16px 10px 10px;
+    min-width: 200px; max-width: 280px;
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 999px; text-decoration: none; color: var(--text-primary);
+    transition: background .15s;
+}
+.user-card:hover { background: var(--surface-3); }
+.user-card .avatar { width: 40px; height: 40px; font-size: 16px; }
+.user-card-info { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
+.user-card-nick { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-card-name { font-size: 12px; color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
