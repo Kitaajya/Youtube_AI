@@ -116,6 +116,21 @@ public class PrivateMessageService {
     public List<PrivateMessage> selectOurMessage(String a,String b){
         return privateMessageMapper.selectOurMessage(a,b);
     }
+    /**
+     * @author Conan Doyle
+     * @since 2026/11/30/22:50
+     * @功能: 私信"冷静期"限制被触发时，生成友好提示（告诉对方已发条数与解除条件）。
+     */
+    private Result<Map<String,Object>> warmLimitFail(PrivateMessage pm) {
+        String from = pm.getFromUser(), to = pm.getToUser();
+        if (from != null && from.equals(to)) return Result.fail("不能给自己发私信");
+        boolean mutual = privateMessageMapper.isMutualFollow(from, to) > 0;
+        if (mutual) return Result.fail("发送失败，请稍后重试");
+        int sent = privateMessageMapper.countSentInDirection(from, to);
+        return Result.fail("你们还未互相关注，只能各发送 3 条消息（你已发 " + sent
+                + "/3 条），互相关注后即可解除限制");
+    }
+
     // 我发送私信（msgId 由 Service 调RandomlyCreateID填好再传进来）
     public Result<Map<String,Object>> send(@NonNull PrivateMessage privateMessage){
         String content=privateMessage.getContents();
@@ -134,8 +149,9 @@ public class PrivateMessageService {
         RandomlyCreateID randomlyCreateID = new RandomlyCreateID();
         privateMessage.setMsgId(randomlyCreateID.createId());
         privateMessage.setIsRead(0);
-        int k= privateMessageMapper.send(privateMessage);
-        if(k==0) return Result.fail("发送失败！");
+        // 私信冷静期：非互关时每个方向最多 3 条（SQL 内原子判断），返回 0 表示被限制
+        int k= privateMessageMapper.sendWarming(privateMessage);
+        if(k==0) return warmLimitFail(privateMessage);
         return Result.success("发送成功！",Map.of("msgId",privateMessage.getMsgId()));
     }
 
@@ -209,8 +225,9 @@ public class PrivateMessageService {
         RandomlyCreateID id = new RandomlyCreateID();
         privateMessage.setMsgId(id.createId());
         privateMessage.setIsRead(0);
-        int k = privateMessageMapper.sendPictureOrVideo(privateMessage);
-        if (k == 0) return Result.fail("发送失败！");
+        // 私信冷静期同样覆盖图片/视频/文档
+        int k = privateMessageMapper.sendWarming(privateMessage);
+        if (k == 0) return warmLimitFail(privateMessage);
         return Result.success("发送成功！", Map.of("msgId", privateMessage.getMsgId()));
     }
 
@@ -229,8 +246,11 @@ public class PrivateMessageService {
         if (!ok) return Result.fail("表情不存在或已下架");
         RandomlyCreateID id = new RandomlyCreateID();
         privateMessage.setMsgId(id.createId());
-        int k = privateMessageMapper.sendEmoji(privateMessage);
-        if (k == 0) return Result.fail("发送失败！");
+        // sendWarming 使用实体字段入库，需显式补齐原固定 SQL 里的常量（emoji / contents 为空）
+        privateMessage.setMsgType("emoji");
+        privateMessage.setContents("");
+        int k = privateMessageMapper.sendWarming(privateMessage);
+        if (k == 0) return warmLimitFail(privateMessage);
         return Result.success("发送成功！", Map.of("msgId", privateMessage.getMsgId()));
     }
     //查看表情包（官方库）；保留无参版本给内部/老调用

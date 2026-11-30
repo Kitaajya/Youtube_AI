@@ -504,4 +504,51 @@ public interface PrivateMessageMapper {
                          @Param("ownerId")  String ownerId,
                          @Param("name")     String name,
                          @Param("fileName") String fileName);
+
+    /**
+     * @author Conan Doyle
+     * @since 2026/11/30/22:50
+     *
+     * @功能: 非互关时，每个方向最多只能发送 3 条私信（各自的 3 条独立计数）；
+     *         一旦双方互相关注，则解除私信条数限制。
+     * 实现: 采用「带条件 INSERT...SELECT」，在数据库层面原子判断，避免先查后插的并发超发。
+     *       条件成立插入 1 行，被拦截时插入 0 行，Service 据返回值给出提示。
+     * 计数口径: 统计双方全部私信（含文字/图片/视频/文档/表情），不区分 msgType；
+     *           已撤回(is_withdrawn=1)的消息内容已清空但仍是一条消息，同样计入，防止撤回刷条数。
+     *
+     * @param privateMessage 已填好 msgId/fromUser/toUser/contents/msgType/mediaPath 的消息
+     * @return 1=插入成功；0=被限制（未互关且该方向已满 3 条）
+     */
+    @Insert("""
+    INSERT INTO private_message(msg_id, from_user, to_user, contents, is_read, msg_type, media_path)
+    SELECT #{msgId}, #{fromUser}, #{toUser}, #{contents}, 0, #{msgType}, #{mediaPath}
+    WHERE
+        #{fromUser} <> #{toUser}
+        AND (
+            -- 互关：两个方向的关注记录都存在，放行
+            (
+                EXISTS (SELECT 1 FROM subscription WHERE fan_id = #{fromUser} AND up_id = #{toUser})
+                AND EXISTS (SELECT 1 FROM subscription WHERE fan_id = #{toUser} AND up_id = #{fromUser})
+            )
+            OR
+            -- 非互关：该发送方向已发不足 3 条
+            (
+                (SELECT COUNT(*) FROM private_message WHERE from_user = #{fromUser} AND to_user = #{toUser}) < 3
+            )
+        )
+    """)
+    int sendWarming(PrivateMessage privateMessage);
+
+    /** 统计某一方向(from->to)已发送的私信条数（用于剩余额度提示） */
+    @Select("SELECT COUNT(*) FROM private_message WHERE from_user = #{from} AND to_user = #{to}")
+    int countSentInDirection(@Param("from") String from, @Param("to") String to);
+
+    /** 是否已互相关注：1=互关，0=否 */
+    @Select("""
+    SELECT CASE WHEN
+        EXISTS (SELECT 1 FROM subscription WHERE fan_id = #{a} AND up_id = #{b})
+        AND EXISTS (SELECT 1 FROM subscription WHERE fan_id = #{b} AND up_id = #{a})
+    THEN 1 ELSE 0 END
+    """)
+    int isMutualFollow(@Param("a") String a, @Param("b") String b);
 }
