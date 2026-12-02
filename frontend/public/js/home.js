@@ -284,6 +284,23 @@ document.addEventListener('DOMContentLoaded', () => {
         // 渲染 AI 的占位符
         const aiContentDiv = renderDOM('AI', '思考中...');
 
+        // 主页 DeepSeek 专用敏感词拦截：命中就直接回复固定文案，不请求大模型。
+        // 群聊与视频评论区的 DeepSeek 走各自接口，不受这里影响。
+        try {
+            const banRes = await fetch(`/api/deepseek/analyze/banned/words?question=${encodeURIComponent(question)}`, { method: 'POST' });
+            if (banRes.ok && await banRes.json() === true) {
+                aiContentDiv.innerText = '我无法回答此内容！';
+                container.scrollTop = container.scrollHeight;
+                sendBtn.disabled = false;
+                input.focus();
+                saveHistory();
+                return;
+            }
+        } catch (e) {
+            // 检查接口不可用时降级为正常提问，避免整个智能体瘫痪
+            console.warn('敏感词检查失败，按正常流程提问', e);
+        }
+
         try {
             let apiUrl = '';
 

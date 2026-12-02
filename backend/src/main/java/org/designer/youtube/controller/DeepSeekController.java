@@ -1,11 +1,9 @@
 package org.designer.youtube.controller;
 
 import org.designer.youtube.service.*;
+import org.designer.youtube.mapper.ProhibitedWords;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 
 
@@ -18,17 +16,20 @@ public class DeepSeekController {
     private final UserInformationService userInformationService;
     private final DynamicService dynamicService;
     private final PrivateMessageService privateMessageService;
+    private final ProhibitedWords prohibitedWords;
     public DeepSeekController(DeepSeekTest deepSeekTest,VideoService videoService,
                               ChatClient.Builder cb,
                               UserInformationService userInformationService,
                               DynamicService dynamicService,
-                              PrivateMessageService privateMessageService){
+                              PrivateMessageService privateMessageService,
+                              ProhibitedWords prohibitedWords){
         this.deepSeekTest=deepSeekTest;
         this.videoService=videoService;
         this.client=cb.build();
         this.userInformationService=userInformationService;
         this.dynamicService=dynamicService;
         this.privateMessageService=privateMessageService;
+        this.prohibitedWords=prohibitedWords;
     }
     @GetMapping("/ask/deepseek")
     public String askDeepseek(@RequestParam String question){
@@ -39,7 +40,8 @@ public class DeepSeekController {
         return deepSeekTest.streamAsk(question);
     }
     /** 把数据库的内容塞给 DeepSeek
-     * 2026/10/21/17:10
+     * @since  2026/10/21/17:10
+     * @author Conan Doyle
      * **/
     @GetMapping("/analyze/likes")
     public Flux<String> getCommentLike(@RequestParam String question) {
@@ -73,5 +75,18 @@ public class DeepSeekController {
     @GetMapping("/analyze/private/message/member")
     public Flux<String> selectGroupMemberInformationForDeepSeek(@RequestParam String groupId,@RequestParam String question){
         return privateMessageService.selectGroupMemberForDeepSeek(this.client,groupId,question);
+    }
+
+    /**
+     * @since 2026/12/02
+     * @author Conan Doyle
+     * @功能: 防止敏感词出现，禁止在主界面的DeepSeek里带敏感词问问题，如果存在敏感词，就立刻发送：我无法回答此内容！
+     * @作用位于: Youtube主页的DeepSeek智能体
+     * @区别: 不是群聊里的DeepSeek智能体，也不是视频评论区的DeepSeek智能体
+     *
+     * **/
+    @PostMapping("/analyze/banned/words")
+    public boolean banToAnswer(@RequestParam String question){
+        return prohibitedWords.banToAnswer(question) > 0;
     }
 }
