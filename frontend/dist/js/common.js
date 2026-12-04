@@ -453,6 +453,9 @@ const YT = (() => {
         chev: '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M7.4 9.6 12 14.2l4.6-4.6L18 11l-6 6-6-6z"/></svg>',
         kids: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10.5 9.3v5.4l4.5-2.7z" fill="currentColor" stroke="none"/></svg>',
         flag: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12.5l-2.6 4 2.6 4H5"/></svg>',
+        // 移动端底部 Tab 专用
+        dyn: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>',
+        msg: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8 8 0 0 1-8 8 8.6 8.6 0 0 1-3.4-.7L4 20.5l1.7-4.6A8 8 0 1 1 20.5 11.5z"/><path d="M8.5 11.5h7M8.5 14.5h4"/></svg>',
         grid: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
         search: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="M16 16l4.5 4.5"/></svg>',
         mic: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
@@ -722,6 +725,46 @@ const YT = (() => {
             }
         });
     }
+
+    // ---------- 移动端底部 Tab 栏 ----------
+    function renderMobileTabbar() {
+        // 样式以独立文件注入，避免逐个 HTML 加 link；只在加载了 common.js 的页面生效
+        if (!document.getElementById('yt-mobile-css')) {
+            const link = document.createElement('link');
+            link.id = 'yt-mobile-css';
+            link.rel = 'stylesheet';
+            link.href = 'css/mobile.css?v=2';
+            document.head.appendChild(link);
+        }
+        // iPhone 留海 / 底部黑条：让 env(safe-area-inset-*) 生效
+        const vp = document.querySelector('meta[name="viewport"]');
+        if (vp && vp.content.indexOf('viewport-fit') < 0) vp.content += ', viewport-fit=cover';
+
+        const page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+        document.documentElement.classList.add('has-mtab');
+        if (page === 'shorts.html') document.documentElement.classList.add('is-shorts');
+        if (page === 'message.html') document.documentElement.classList.add('is-msg');
+
+        const u = user();
+        const tabs = [
+            { href: 'index.html', icon: IC.home, label: '首页', match: ['index.html'] },
+            { href: 'shorts.html', icon: IC.shorts, label: 'Shorts', match: ['shorts.html'] },
+            { href: 'dynamic.html', icon: IC.dyn, label: '动态', match: ['dynamic.html'] },
+            { href: 'message.html', icon: IC.msg, label: '私信', match: ['message.html'] },
+            { href: u ? 'profile.html' : 'login.html', icon: IC.you, label: '我', match: ['profile.html', 'accounts.html'] }
+        ];
+        const nav = document.createElement('nav');
+        nav.id = 'm-tabbar';
+        nav.className = 'm-tabbar';
+        nav.setAttribute('aria-label', '底部导航');
+        nav.innerHTML = tabs.map(t =>
+            '<a class="m-tab' + (t.match.indexOf(page) >= 0 ? ' active' : '') + '" href="' + t.href + '">'
+            + '<span class="m-tab-ic">' + t.icon + '</span>'
+            + '<span class="m-tab-lb">' + t.label + '</span></a>'
+        ).join('');
+        document.body.appendChild(nav);
+    }
+    document.addEventListener('DOMContentLoaded', renderMobileTabbar);
 
     // ---------- 顶栏渲染 ----------
     function renderHeader() {

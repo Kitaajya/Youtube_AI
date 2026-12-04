@@ -37,7 +37,8 @@
     let current = null;    // 当前播放的 item DOM
     let likeSeen = {};     // videoId -> {liked, count}，切回时保持状态
     let viewSent = {};     // 防止同一页内重复计数
-    let userMuted=false;
+    // 手机端强制静音自动播放（浏览器禁止有声自动播放，B 站/YouTube Shorts 同样默认静音）
+    let userMuted = window.matchMedia('(max-width: 768px)').matches;
     // ---------- 拉取推荐流 ----------
     async function fetchFeed() {
         if (loading || done) return;
@@ -118,8 +119,14 @@
             + '</div>';
 
         // 封面：视频首帧（后端 cover_path 已有则用图片兜底，避免黑屏等待）
+        // 手机端横屏视频的模糊铺底（B 站移动版同款，替代上下大黑边）
+        const bg = document.createElement('div');
+        bg.className = 'sf-backdrop';
+        el.appendChild(bg);
         const cover = YT.pick(v, 'coverPath', 'cover_path');
         if (cover) {
+            bg.style.backgroundImage = 'url("' + YT.mediaUrl(cover) + '")';
+            bg.dataset.ready = '1';
             const poster = document.createElement('img');
             poster.src = YT.mediaUrl(cover);
             poster.alt = '';
@@ -147,9 +154,22 @@
         vd.addEventListener('loadedmetadata', () => {
             if (vd.videoWidth > vd.videoHeight) el.classList.add('landscape');
         });
+        // 没有封面图时，播放到 0.6 秒后取一帧做模糊底（首帧常是黑场，不能一加载就截）
+        function paintBackdrop() {
+            const b = el.querySelector('.sf-backdrop');
+            if (!b || b.dataset.ready) return;
+            try {
+                const cv = document.createElement('canvas');
+                cv.width = 48; cv.height = 27;
+                cv.getContext('2d').drawImage(vd, 0, 0, cv.width, cv.height);
+                b.style.backgroundImage = 'url(' + cv.toDataURL('image/jpeg', .7) + ')';
+                b.dataset.ready = '1';
+            } catch (e) { /* 跨域等场景保持黑底 */ }
+        }
 
         vd.addEventListener('timeupdate', () => {
             if (vd.duration) bar.style.width = (vd.currentTime / vd.duration * 100) + '%';
+            if (vd.currentTime > .6) paintBackdrop();
         });
         vd.addEventListener('ended', () => { vd.currentTime = 0; vd.play(); });  // 循环播放
 
