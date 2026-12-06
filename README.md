@@ -19,7 +19,8 @@ The project covers a complete set of modules including AI Q&A, video upload/play
 
 <h1>💬 DeepSeek Smart Customer Service (floating bubble, site-wide)</h1>
 Ask "where do I search for videos?" and the assistant answers with the location plus a one-click entry link. Works for guests too.
-![Customer Service Assistant](cs-avatar.png)
+<img width="655" height="1020" alt="306fc2f0-cf01-4c94-bea6-5b9e9dbfa4db" src="https://github.com/user-attachments/assets/b94fba75-4bd4-4685-860f-62ca35e2735f" />
+
 
 
 <h1>🐳 DeepSeek Network Comment Police: Automatically screening and deleting violating comments</h1>
