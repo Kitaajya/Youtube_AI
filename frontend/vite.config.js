@@ -60,7 +60,10 @@ export default defineConfig(({ mode }) => {
         publicDir: 'public',
 
         server: {
-            //allowedHosts: ['23b7516b.r16.vip.cpolar.cn'],
+            // 内网穿透（cpolar / ngrok 等）会用随机域名访问，Vite 8 默认拦截未知 Host（403）。
+            // 开头的 "." 表示该主域下的所有子域都放行，cpolar 免费版每次重启会换域名，
+            // 所以按主域放行而不是写死某个随机域名。
+            allowedHosts: ['.cpolar.top', '.cpolar.cn'],
             host: '0.0.0.0', // 监听所有网络接口，避免 localhost / 127.0.0.1 解析歧义
             port: 5173,
             strictPort: false,
