@@ -1,7 +1,7 @@
 package org.designer.youtube.controller;
 
-import org.designer.youtube.service.*;
 import org.designer.youtube.mapper.ProhibitedWords;
+import org.designer.youtube.service.*;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
@@ -70,7 +70,7 @@ public class DeepSeekController {
     }
     /**
      * 把成员信息塞给DeepSeek
-     * 2023/10/27/10:21
+     * 2026/10/27/10:21
      */
     @GetMapping("/analyze/private/message/member")
     public Flux<String> selectGroupMemberInformationForDeepSeek(@RequestParam String groupId,@RequestParam String question){
