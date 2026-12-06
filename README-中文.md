@@ -19,7 +19,8 @@
 
 <h1>💬 DeepSeek 智能客服（全站悬浮气泡）</h1>
 问一句"在哪里搜索视频？"，客服会告诉你位置，并给出一个可一键跳转的入口链接。游客（未登录）也能使用。
-![智能客服](cs-avatar.png)
+<img width="655" height="1020" alt="306fc2f0-cf01-4c94-bea6-5b9e9dbfa4db" src="https://github.com/user-attachments/assets/20b1611d-6690-4f93-92b2-821c90a1a7e8" />
+
 
 <h1>🐳 DeepSeek 网络评论警察：自动筛查并删除违规评论</h1>
 <h1>违规评论展示</h1>
