@@ -1,0 +1,150 @@
+/* ===== 移动端体验增强（由 common.js 注入）=====
+ * 目标：手机浏览器打开就是「移动版」布局
+ *  - 底部 5 宫格 Tab：首页 / Shorts / 动态 / 私信 / 我
+ *  - 顶栏收起侧栏汉堡、压缩为搜索 + 头像
+ *  - Shorts 沉浸式全屏，上下滑动切换（原生 scroll-snap）
+ *  - 私信页上下分区，聊天区占满剩余高度
+ * 只在 ≤768px 生效；PC 端保持原样。
+ */
+:root { --mtab-h: 56px; }
+
+.m-tabbar { display: none; }
+
+@media (max-width: 768px) {
+    /* ---------- 底部 Tab 栏 ---------- */
+    html.has-mtab body { padding-bottom: calc(var(--mtab-h) + env(safe-area-inset-bottom, 0px)); }
+    html.has-mtab.is-msg body,
+    html.has-mtab.is-shorts body { padding-bottom: 0; }
+
+    html.has-mtab .m-tabbar {
+        display: flex;
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 110;
+        height: calc(var(--mtab-h) + env(safe-area-inset-bottom, 0px));
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        background: var(--surface);
+        border-top: 1px solid var(--divider);
+        box-shadow: 0 -2px 14px rgba(0, 0, 0, .08);
+    }
+    .m-tab {
+        flex: 1; min-width: 0;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 2px;
+        color: var(--text-secondary);
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+    }
+    .m-tab-ic { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; }
+    .m-tab-ic svg { width: 23px; height: 23px; display: block; }
+    .m-tab-lb { font-size: 10px; line-height: 1.2; white-space: nowrap; }
+    .m-tab.active { color: var(--link); }
+    .m-tab.active .m-tab-ic { transform: scale(1.06); }
+    .m-tab:active { background: var(--surface-hover); }
+
+    /* ---------- 顶栏压缩：去掉汉堡和次级按钮 ---------- */
+    #app-sidebar, #yt-sb-btn { display: none !important; }
+    .hd { gap: 6px; padding: 0 8px; }
+    .hd .logo span, .hd .logo-cc { display: none; }
+    .hd .search { max-width: none; flex: 1; margin: 0; }
+    .hd .search input { height: 36px; padding: 0 12px; font-size: 14px; }
+    .hd .search button { width: 46px; height: 36px; }
+    #yt-mic, .hd-right > a.icon-btn, #nt-btn { display: none !important; }
+    .hd-right { gap: 4px; }
+
+    /* ---------- 通用内容留白 ---------- */
+    .page, .his-head { padding: 16px 12px 24px; }
+    .user-results { padding: 12px 12px 4px; }
+    .yt-main#welcome { padding: 0 12px !important; }
+    .welcome-bar { flex-wrap: wrap; gap: 8px; padding: 10px 0; }
+
+    /* ---------- 首页：两列视频卡片（B 站移动版风格） ---------- */
+    .chips { padding: 8px 12px; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chips .chip-lbl { display: none; }
+    .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px 8px;
+        padding: 12px 12px 24px;
+    }
+    .grid .card .thumb { border-radius: 8px; }
+    .grid .card .meta { gap: 8px; margin-top: 8px; }
+    .grid .card .meta .avatar { width: 28px; height: 28px; font-size: 12px; }
+    .grid .card .title { font-size: 13px; line-height: 1.35; }
+    .grid .card .sub { font-size: 11px; margin-top: 2px; }
+
+    /* 播放页侧栏在移动端已由 1100px 断点堆叠，这里收紧间距 */
+    .watch { padding: 12px; gap: 12px; }
+    .comments { padding-bottom: 16px; }
+
+    /* AI 悬浮球上移，避免压住底部 Tab */
+    #ai-toggle-btn { bottom: calc(var(--mtab-h) + env(safe-area-inset-bottom, 0px) + 14px); right: 14px; width: 52px; height: 52px; }
+
+    /* ---------- 私信：会话列表 + 聊天区上下分区 ---------- */
+    html.has-mtab.is-msg .pm-wrap {
+        flex-direction: column;
+        height: calc(100vh - 56px - var(--mtab-h) - env(safe-area-inset-bottom, 0px));
+        height: calc(100dvh - 56px - var(--mtab-h) - env(safe-area-inset-bottom, 0px));
+        min-height: 0;
+        padding: 8px;
+        gap: 8px;
+    }
+    html.has-mtab.is-msg .pm-side { width: 100%; height: 132px; flex-shrink: 0; }
+    html.has-mtab.is-msg .pm-main { flex: 1; min-height: 0; height: auto; }
+    html.has-mtab.is-msg .pm-input { padding: 8px 10px; }
+    /* 群聊标题 + 成员/退出按钮在窄屏换行，避免挤压重叠 */
+    html.has-mtab.is-msg .pm-chat-head {
+        flex-wrap: wrap !important;
+        gap: 6px !important;
+        padding: 10px 12px;
+        min-height: 0;
+    }
+    html.has-mtab.is-msg #pm-chat-title {
+        flex: 1 1 100%;
+        min-width: 0;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+        line-height: 1.4;
+    }
+    html.has-mtab.is-msg .pm-chat-head > div { flex: 0 0 auto; gap: 6px; }
+    html.has-mtab.is-msg .pm-chat-head .btn.sm { height: 28px; padding: 0 10px; font-size: 12px; }
+}
+
+/* ---------- Shorts 沉浸式（移动端） ---------- */
+@media (max-width: 768px) {
+    html.has-mtab.is-shorts body { padding-top: 0; }
+    html.has-mtab.is-shorts .hd { display: none !important; }
+
+    html.has-mtab.is-shorts .sf-wrap,
+    html.has-mtab.is-shorts .sf-item {
+        height: calc(100vh - var(--mtab-h) - env(safe-area-inset-bottom, 0px));
+        height: calc(100dvh - var(--mtab-h) - env(safe-area-inset-bottom, 0px));
+    }
+    html.has-mtab.is-shorts .sf-wrap { overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
+    html.has-mtab.is-shorts .sf-item video { object-fit: contain; max-height: 100%; position: relative; z-index: 1; }
+    /* 横屏素材：封面模糊铺底，去掉上下死黑 */
+    html.has-mtab.is-shorts .sf-backdrop { display: none; }
+    html.has-mtab.is-shorts .sf-item.landscape .sf-backdrop {
+        display: block;
+        position: absolute; inset: -12%; z-index: 0;
+        background-size: cover; background-position: center;
+        filter: blur(26px) brightness(.55);
+        transform: scale(1.1);
+        pointer-events: none;
+    }
+    html.has-mtab.is-shorts .sf-loading { inset: 0; }
+    html.has-mtab.is-shorts .sf-tip { bottom: calc(var(--mtab-h) + env(safe-area-inset-bottom, 0px)); }
+
+    /* 信息与右侧操作栏上移，避开底部 Tab */
+    html.has-mtab.is-shorts .sf-info { bottom: 14px; right: 68px; padding: 0 12px; }
+    html.has-mtab.is-shorts .sf-title { font-size: 14px; }
+    html.has-mtab.is-shorts .sf-bar { right: 8px; bottom: 12px; gap: 14px; }
+    html.has-mtab.is-shorts .sf-act .sf-ic,
+    html.has-mtab.is-shorts .sf-avatar { width: 38px; height: 38px; }
+    html.has-mtab.is-shorts .sf-act svg { width: 21px; height: 21px; }
+
+    /* 评论抽屉：移动端改为底部全宽面板，顶部从 0 开始 */
+    html.has-mtab.is-shorts .sf-drawer {
+        top: 0; left: 0; right: 0; bottom: 0;
+        width: 100%; border-left: none;
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+}
