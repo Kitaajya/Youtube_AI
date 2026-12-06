@@ -25,8 +25,9 @@ jobs:
           fetch-depth: 0
       - name: 'Qodana Scan'
         uses: JetBrains/qodana-action@v2025.3
-        env:
-          QODANA_TOKEN: ${{ secrets.QODANA_TOKEN }}
+        # 使用 Community linter，本地分析不需要 QODANA_TOKEN。
+        # 之前 secret 里的 token 已失效，Qodana 会尝试联网验证并直接失败，故移除。
+        # 若以后要把报告上传到 Qodana Cloud，再去 https://qodana.cloud 创建项目 token 并填回 secret。
         with:
           # When pr-mode is set to true, Qodana analyzes only the files that have been changed
           pr-mode: false

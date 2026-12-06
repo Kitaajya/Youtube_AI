@@ -1,0 +1,20 @@
+#-------------------------------------------------------------------------------#
+#               Qodana analysis is configured by qodana.yaml file               #
+#             https://www.jetbrains.com/help/qodana/qodana-yaml.html            #
+#-------------------------------------------------------------------------------#
+version: "1.0"
+
+# 使用 Community linter：不需要 QODANA_TOKEN 即可完成代码分析，
+# token 只用于把报告上传到 Qodana Cloud，这里不用，避免失效 token 导致 CI 失败。
+linter: jetbrains/qodana-jvm-community:2025.3
+
+profile:
+  name: qodana.starter
+
+projectJDK: "21"
+
+# 只分析后端 Java 代码，跳过前端目录（减少无关扫描与噪音）
+exclude:
+  - name: All
+    paths:
+      - frontend
