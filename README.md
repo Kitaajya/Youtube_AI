@@ -17,6 +17,10 @@ The project covers a complete set of modules including AI Q&A, video upload/play
 <h1>🐳 DeepSeek AI Assistant</h1>
 <img width="636" height="996" alt="image" src="https://github.com/user-attachments/assets/8de99ffc-843f-4adb-8411-4489af95bdbc" />
 
+<h1>💬 DeepSeek Smart Customer Service (floating bubble, site-wide)</h1>
+Ask "where do I search for videos?" and the assistant answers with the location plus a one-click entry link. Works for guests too.
+![Customer Service Assistant](cs-avatar.png)
+
 
 <h1>🐳 DeepSeek Network Comment Police: Automatically screening and deleting violating comments</h1>
 <h1>Showcasing Violating Comments</h1>
@@ -43,6 +47,7 @@ The project covers a complete set of modules including AI Q&A, video upload/play
 ## 📖 Table of Contents
 
 - [✨ Features](#-features)
+- [💬 DeepSeek Smart Customer Service](#-deepseek-smart-customer-service)
 - [🛠 Tech Stack](#-tech-stack)
 - [🚀 Quick Start](#-quick-start)
 - [📁 Project Structure](#-project-structure)
@@ -59,6 +64,14 @@ The project covers a complete set of modules including AI Q&A, video upload/play
 - **Natural Language Database Querying (NL2SQL Logic)**: Converts user info, like records, feed comments, and emoji data into natural language context and inserts it into the Prompt.
 - **AI Group Chat Summary & Q&A**: In group chats, if a user sends a specific command (e.g., containing "DeepSeek"), the AI automatically reads the chat history, summarizes the context, and answers as a group member (the frontend uses an `aiLock` state lock + temporary thinking bubbles to completely resolve infinite loops caused by streaming output).
 - **One-Click Video Comment Summary**: The playback page provides an AI summary button to analyze all comments under a video and extract core viewpoints.
+
+### 💬 DeepSeek Smart Customer Service
+A floating assistant available on **every page**, including for guests who are not logged in. Ask in natural language how to use the site (e.g. "where do I search for videos?") and it replies with the exact location plus a **clickable entry link** that jumps straight there.
+- **Site-Wide Floating Widget**: Injected by `common.js`, so no page needs to declare it. Rendered as a round avatar bubble (bottom-left) that expands into a chat panel with quick-prompt chips.
+- **Streaming Answers**: Backend returns `Flux<String>`; the frontend renders it token-by-token with a typewriter effect via `ReadableStream`.
+- **Real Navigation Entries**: The system prompt carries a fixed `SITE_MAP` of real paths. Answers include markers like `[去搜索](/index.html#search)`; the frontend turns them into clickable links, with a whitelist that blocks fake/external paths (XSS-safe).
+- **Chat History**: Stored in MySQL (`customer_service_history`) with `user_id` + `session_id`; guests get a temporary `guestId`, and `localStorage`/`sessionStorage` provide a local fallback when the backend is unavailable.
+- **Sensitive-Word Guard**: Questions are screened before being sent to the model.
 
 ### 🛡️ Nickname Content Moderation & Auto-Cleansing (Security Module)
 - **Admission Interception**: Uses an asynchronous "allow first, cleanse later" mechanism. When a new user registers, a background scheduled task (`ScheduledExecutorService`) checks if the nickname contains prohibited words from the `prohibit_words` table. If found, the original nickname is automatically reset to a 13-character random string (like a gift card code) from the source to prevent violating nicknames from polluting the live environment.
@@ -199,6 +212,7 @@ npm run build                 # Output goes to frontend/dist
 │       │   │   │   ├── DynamicController.java          # Feed CRUD
 │       │   │   │   ├── PrivateMessageController.java   # Private Messages, Group Chat, Emoji
 │       │   │   │   ├── DeepSeekController.java         # AI Chat and Data Analysis routing
+│       │   │   │   ├── DeepSeekCustomerServiceController.java # Smart Customer Service (streaming + history)
 │       │   │   │   ├── CaptchaController.java          # Image Captcha generation and validation
 │       │   │   │   └── RedisController.java            # Redis connectivity test
 │       │   │   ├── entity/                   # Database entities (User, Video, PrivateMessage...)
@@ -206,13 +220,16 @@ npm run build                 # Output goes to frontend/dist
 │       │   │   │   ├── UserInformationMapper.java      # User, Follow, Prohibited words
 │       │   │   │   ├── VideoMapper.java                # Video, Comment, Like, Playlist, Notification, History
 │       │   │   │   ├── DynamicMapper.java              # Feed and Comments
-│       │   │   │   └── PrivateMessageMapper.java       # Private Message, Group Chat, Emoji
+│       │   │   │   ├── PrivateMessageMapper.java       # Private Message, Group Chat, Emoji
+│       │   │   │   └── DeepSeekCustomerServiceMapper.java # Customer Service chat history (write/select)
+│       │   │   ├── AmiliCustomerService/        # Customer Service avatar asset (医狗客服.png)
 │       │   │   └── service/                  # Business Logic layer
 │       │   │       ├── VideoService.java               # Video, High-concurrency Likes, AI moderation logic
 │       │   │       ├── VideoFileService.java           # File storage, ffprobe detection, covers/PM media
 │       │   │       ├── UserInformationService.java     # Register/Login, Prohibited word cleansing
 │       │   │       ├── DynamicService.java             # Feed business
 │       │   │       ├── PrivateMessageService.java      # PM/Group flow, Owner transfer/dissolution
+│       │   │       ├── DeepSeekCustomerServiceService.java # Customer Service system prompt + streaming answer
 │       │   │       └── DeepSeekTest.java               # Spring AI low-level call encapsulation
 │       │   └── resources/
 │       │       └── application.properties              # Global config (Database/Redis/AI/Video Path)
@@ -233,10 +250,12 @@ npm run build                 # Output goes to frontend/dist
     │   │   ├── channel.css         # Channel page styles
     │   │   ├── pm.css              # Private message/Group chat styles
     │   │   ├── register.css        # Login/Register page styles
-    │   │   └── shorts.css          # Short video sliding stream styles
+    │   │   ├── shorts.css          # Short video sliding stream styles
+    │   │   └── customer-service.css # Floating customer service bubble + chat panel styles
     │   ├── js/                     # Logic scripts (Global IIFE, load order: theme.js → common.js → page scripts)
-    │   │   ├── common.js           # Global request wrapper, Nav/Sidebar rendering, Notification polling
+    │   │   ├── common.js           # Global request wrapper, Nav/Sidebar rendering, Notification polling, loads Customer Service widget
     │   │   ├── theme.js            # Dark/Light theme toggle memory
+    │   │   ├── customer-service.js # Floating Customer Service: streaming chat, history, entry links (guest-friendly)
     │   │   ├── home.js             # Homepage video stream rendering + Floating AI Assistant
     │   │   ├── watch.js            # Playback page, Nested comments, Likes, AI Summary
     │   │   ├── shorts.js           # Short video sliding, IntersectionObserver preloading
@@ -249,7 +268,7 @@ npm run build                 # Output goes to frontend/dist
     │   │   ├── register.js         # Register
     │   │   └── comment.js          # Comment component (Legacy)
     │   ├── emoji/                  # PM emoji images
-    │   ├── images/                 # Page illustrations
+    │   ├── images/                 # Page illustrations (includes cs-avatar.png for the support bubble)
     │   └── *.png                   # logo and other image assets
     └── *.html                      # Multi-page entries (Vite registers them as build entries one by one)
         ├── index.html              # Homepage (Video Stream)
@@ -286,6 +305,22 @@ npm run build                 # Output goes to frontend/dist
 | `notification` | Notifications | is_read flag + index optimization |
 | `watch_history` | Watch History | Composite PK (user_id, video_id) |
 | `emoji_item` | Emojis | Records emoji file paths and names |
+| `customer_service_history` | Customer Service Chat History | `msg_id` 13-char PK, grouped by `user_id` + `session_id`, `role` = user/assistant |
+
+> **Customer Service table setup**: the chat-history table is defined here rather than in `sql/` (it was added after the initial schema was finalized). Run this once before using the customer service:
+>
+> ```sql
+> CREATE TABLE IF NOT EXISTS customer_service_history (
+>     msg_id      VARCHAR(13)  NOT NULL COMMENT '13-char message ID (PK)',
+>     user_id     VARCHAR(64)  NOT NULL COMMENT 'Real userId, or a guest_xxx temporary ID',
+>     session_id  VARCHAR(64)  NOT NULL COMMENT 'One ID shared by a whole conversation round',
+>     role        VARCHAR(16)  NOT NULL COMMENT 'user = question / assistant = answer',
+>     contents    TEXT         NOT NULL COMMENT 'Message body (entry markers kept verbatim)',
+>     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+>     PRIMARY KEY (msg_id),
+>     KEY idx_cs_user_session (user_id, session_id, create_time)
+> ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+> ```
 
 ## 📡 API Overview
 
@@ -310,6 +345,17 @@ npm run build                 # Output goes to frontend/dist
 | GET | `/analyze/private/message/emoji` | `question` | Feed emoji database to AI for querying **(Streaming)** |
 | GET | `/analyze/video/comments` | `vid`, `question` | Extract all comments under a video and let AI summarize them **(Streaming)** |
 | GET | `/analyze/private/message/member` | `groupId`, `question` | Feed group member info to AI for querying **(Streaming)** |
+
+---
+
+### 💬 DeepSeek Smart Customer Service `/api/deepseek/customer/service`
+*Site-wide floating support assistant. Guests are supported (frontend sends a temporary `guestId` as `userId`).*
+
+| Method | Path | Params | Description |
+| :--- | :--- | :--- | :--- |
+| POST | `/response/question` | `question` | Ask the support assistant; returns `Flux<String>` with navigation entry markers like `[去搜索](/index.html#search)` **(Streaming)** |
+| POST | `/history/write` | `msgId`, `userId`, `sessionId`, `role`, `contents` | Persist one chat message to `customer_service_history` |
+| GET | `/history/select` | `userId`, `sessionId` | Load one conversation's history in chronological order |
 
 ---
 
@@ -455,6 +501,7 @@ During development, we summarized a wealth of troubleshooting experience for com
 3. **Foreign Keys & Dirty Data**: When creating a group and inviting members, if the frontend silently swallows the backend `message`, it leads to "fake success". Errors should be explicitly exposed via `alert`, and the backend should use `@Transactional` to ensure consistency.
 4. **SSE Endpoint 400 Troubleshooting**: Encountering `WebClientResponseException: 400 Bad Request` is highly likely due to the context fed to the AI being too long (`num_ctx` overflow), or the model not supporting Tool Calling.
 5. **String Matching & Null Traps**: When writing the full database cleansing logic for prohibited words, be sure to prevent NullPointerExceptions from `Map.of()` caused by empty `nickname`. Also, the cleansing endpoint's `Controller` must perform exact matching on the `message` string returned by the `Service` (e.g., containing "has been reset"), otherwise "database modified but page stats still 0" false impressions will occur.
+6. **Customer Service Prompt & Entry Links**: The site map must be passed via `client.prompt().system(systemPrompt).user(question)` — writing `.prompt(systemPrompt)` treats the whole prompt as user input and the routing rules get ignored. On the frontend, only convert `[label](path)` into a real `<a>` when `path` matches a strict whitelist of site `.html` paths; never inject the model's raw path into `href` (external-link / XSS risk).
 
 ## 📄 License
 
