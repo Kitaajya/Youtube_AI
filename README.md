@@ -66,6 +66,8 @@ Ask "where do I search for videos?" and the assistant answers with the location 
 - **One-Click Video Comment Summary**: The playback page provides an AI summary button to analyze all comments under a video and extract core viewpoints.
 
 ### 💬 DeepSeek Smart Customer Service
+<img width="588" height="1032" alt="image" src="https://github.com/user-attachments/assets/cdace2c0-4be9-4c43-8a04-5e054b22a813" />
+
 A floating assistant available on **every page**, including for guests who are not logged in. Ask in natural language how to use the site (e.g. "where do I search for videos?") and it replies with the exact location plus a **clickable entry link** that jumps straight there.
 - **Site-Wide Floating Widget**: Injected by `common.js`, so no page needs to declare it. Rendered as a round avatar bubble (bottom-left) that expands into a chat panel with quick-prompt chips.
 - **Streaming Answers**: Backend returns `Flux<String>`; the frontend renders it token-by-token with a typewriter effect via `ReadableStream`.
