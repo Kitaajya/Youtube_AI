@@ -772,13 +772,13 @@ const YT = (() => {
             const link = document.createElement('link');
             link.id = 'yt-cs-css';
             link.rel = 'stylesheet';
-            link.href = 'css/customer-service.css?v=1';
+            link.href = 'css/customer-service.css?v=2';
             document.head.appendChild(link);
         }
         if (!document.getElementById('yt-cs-js')) {
             const s = document.createElement('script');
             s.id = 'yt-cs-js';
-            s.src = 'js/customer-service.js?v=1';
+            s.src = 'js/customer-service.js?v=2';
             document.body.appendChild(s);
         }
     })();

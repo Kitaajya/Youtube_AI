@@ -119,7 +119,7 @@
         }
         peersBox.innerHTML = arr.map(p => `
             <div class="pm-peer ${current && current.userId === p.userId ? 'active' : ''}" data-peer="${YT.esc(p.userId)}">
-                <span class="avatar">${YT.esc((p.name || p.userId).slice(0, 1).toUpperCase())}</span>
+                ${YT.avatarHtml(p.name || p.userId, p.avatar)}
                 <div class="p-txt">
                     <div class="p-name">${YT.esc(p.name || p.userId)}</div>
                     <div class="p-sub">${YT.esc(p.lastMsg || '（无消息）')} · ${YT.timeAgo(p.lastTime)}</div>
@@ -461,6 +461,7 @@
         return rows.map(r => [
             YT.pick(r, 'peerId', 'peer_id'), YT.pick(r, 'unread'),
             YT.pick(r, 'lastTime', 'last_time'), YT.pick(r, 'lastMsg', 'last_msg'),
+            YT.pick(r, 'peerAvatar', 'peer_avatar'),
         ].join('|')).join(';');
     }
 
@@ -473,6 +474,7 @@
         const server = rows.map(row => ({
             userId: String(YT.pick(row, 'peerId', 'peer_id') || ''),
             name: String(YT.pick(row, 'peerName', 'peer_name') || ''),
+            avatar: String(YT.pick(row, 'peerAvatar', 'peer_avatar') || ''),
             lastMsg: String(YT.pick(row, 'lastMsg', 'last_msg') || '').slice(0, 30),
             lastTime: String(YT.pick(row, 'lastTime', 'last_time') || ''),
             unread: Number(YT.pick(row, 'unread') || 0),
