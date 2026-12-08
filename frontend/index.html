@@ -8,7 +8,7 @@
     <script>(function(){try{var s=localStorage.getItem('yt-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
     <link rel="stylesheet" href="css/dark.css">
     <link rel="stylesheet" href="css/register.css">
-    <link rel="stylesheet" href="css/style.css?v=11">
+    <link rel="stylesheet" href="css/style.css?v=12">
 </head>
 <body>
     <div id="app-header"></div>
@@ -31,6 +31,8 @@
                 <div class="chips" id="chips"></div>
                 <!-- 频道/用户结果头部（仅搜索到用户时显示） -->
                 <div id="channel-panel" class="channel-panel" style="display:none;"></div>
+                <!-- 搜索词条大面板（类似 YouTube 知识面板） -->
+                <div id="entity-panel" class="entity-panel" style="display:none;"></div>
                 <!-- Shorts 横排货架 -->
                 <div id="shorts-shelf" class="shorts-shelf" style="display:none;"></div>
                 <!-- 其他用户结果 -->
@@ -45,7 +47,7 @@
 
     <script src="js/theme.js?v=1"></script>
     <script src="js/common.js?v=25"></script>
-    <script src="js/home.js?v=9"></script>
+    <script src="js/home.js?v=10"></script>
 
     <!-- ====== AI 悬浮聊天窗 ====== -->
     <!-- 悬浮按钮 -->

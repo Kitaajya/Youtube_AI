@@ -3,6 +3,7 @@
     const u = YT.user();
     const welcome = document.getElementById('welcome');
     const feed = document.getElementById('feed');
+    const setEntityMode = on => feed.classList.toggle('entity-mode', !!on);
 
     let welcomeClosed = false;
     try { welcomeClosed = sessionStorage.getItem('yt_welcome_closed') === '1'; } catch (e) { }
@@ -25,6 +26,7 @@
     const chips = document.getElementById('chips');
     const userResults = document.getElementById('user-results');
     const channelPanel = document.getElementById('channel-panel');
+    const entityPanel = document.getElementById('entity-panel');
     const shortsShelf = document.getElementById('shorts-shelf');
     const knowledgePanel = document.getElementById('knowledge-panel');
     const q = new URLSearchParams(location.search).get('q');
@@ -92,7 +94,9 @@
     }
 
     function hidePanels() {
+        setEntityMode(false);
         channelPanel.style.display = 'none'; channelPanel.innerHTML = '';
+        entityPanel.style.display = 'none'; entityPanel.innerHTML = '';
         shortsShelf.style.display = 'none'; shortsShelf.innerHTML = '';
         knowledgePanel.style.display = 'none'; knowledgePanel.innerHTML = '';
         userResults.style.display = 'none'; userResults.innerHTML = '';
@@ -128,6 +132,7 @@
     // 点 Shorts 筛选时，主网格直接展示短视频
     async function loadShortsToGrid() {
         empty.style.display = 'none';
+        grid.style.display = 'grid';
         grid.innerHTML = '<div class="empty">加载短视频中…</div>';
         try {
             const res = await YT.api.get('/api/video/select/short', { size: 30, offset: 0 });
@@ -170,6 +175,7 @@
 
     async function loadHotVideos() {
         empty.style.display = 'none';
+        grid.style.display = 'grid';
         grid.innerHTML = '<div class="empty">加载热榜中…</div>';
         try {
             // 🟢 调用你刚刚写好的后端接口
@@ -191,6 +197,69 @@
         }
     }
 
+
+    // 词条面板里的紧凑视频卡片
+    function entityCard(v) {
+        const id = encodeURIComponent(YT.pick(v, 'id'));
+        const title = YT.esc(YT.pick(v, 'title') || '未命名视频');
+        const up = YT.esc(YT.pick(v, 'uploader', 'up_name') || '');
+        const views = YT.fmtNum(YT.pick(v, 'view_count', 'viewCount'));
+        const time = YT.timeAgo(YT.pick(v, 'create_time'));
+        const sec = Number(YT.pick(v, 'duration_sec', 'durationSec') || 0);
+        const dur = sec > 0 ? Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0') : '';
+        return `<div class="ep-card" onclick="location.href='watch.html?id=${id}'">
+            <div class="ep-thumb">${YT.thumb(v)}${dur ? '<span class="ep-dur">' + dur + '</span>' : ''}</div>
+            <div class="ep-t">${title}</div>
+            <div class="ep-m">${up} · ${views}次观看 · ${time}</div>
+        </div>`;
+    }
+
+    // 搜索词条大面板：模仿 YouTube 搜索页的「实体知识面板 + 横向视频货架」
+    function renderEntityPanel(kw, list) {
+        if (!kw || !list.length) {
+            setEntityMode(false);
+            entityPanel.style.display = 'none'; entityPanel.innerHTML = '';
+            return;
+        }
+        const firstTitle = YT.esc(YT.pick(list[0], 'title') || kw);
+        const rows = [list.slice(0, 8), list.slice(8, 16)];
+        if (!rows[1].length) rows[1] = list.slice(0, 8);
+        const tabs = ['首页', '直播', '最近', '精彩片段', '官方', '关于'];
+        entityPanel.innerHTML = `
+            <div class="ep-hero">
+                <div class="ep-cover">${YT.thumb(list[0])}</div>
+                <div class="ep-info">
+                    <div class="ep-title">${YT.esc(kw)}</div>
+                    <div class="ep-auto">根据搜索结果自动生成</div>
+                    <div class="ep-desc">发现与「${YT.esc(kw)}」相关的视频和创作者，包含《${firstTitle}》等 ${YT.fmtNum(list.length)} 个视频。</div>
+                    <div class="ep-meta">视频 · ${YT.fmtNum(list.length)} 个结果 · 点击卡片即可观看</div>
+                    <button class="btn light ep-sub" type="button">订阅</button>
+                </div>
+            </div>
+            <div class="ep-tabs">${tabs.map((t, i) =>
+                `<button class="ep-tab${i === 0 ? ' active' : ''}" type="button" data-tab="${t}">${t}</button>`).join('')}</div>
+            <div class="ep-section">
+                <div class="ep-section-title">来自「${YT.esc(kw)}」</div>
+                <div class="ep-row">${rows[0].map(entityCard).join('')}</div>
+            </div>
+            <div class="ep-section">
+                <div class="ep-section-title">来自创作者</div>
+                <div class="ep-row">${rows[1].map(entityCard).join('')}</div>
+            </div>`;
+        entityPanel.style.display = 'block';
+        setEntityMode(true);
+        const sub = entityPanel.querySelector('.ep-sub');
+        if (sub) sub.onclick = () => YT.toast('订阅功能开发中');
+        entityPanel.querySelectorAll('.ep-tab').forEach(tab => {
+            tab.onclick = () => {
+                entityPanel.querySelectorAll('.ep-tab').forEach(x => x.classList.remove('active'));
+                tab.classList.add('active');
+                if (tab.dataset.tab !== '首页' && tab.dataset.tab !== '最近') {
+                    YT.toast('「' + tab.dataset.tab + '」暂无内容');
+                }
+            };
+        });
+    }
 
     // Shorts 横排货架：搜索时优先展示标题命中的短视频，没命中就用最新短视频
     async function loadShortsShelf(kw) {
@@ -244,6 +313,7 @@
 
     async function load(kw) {
         empty.style.display = 'none';
+        grid.style.display = 'grid';
         grid.innerHTML = '<div class="empty">加载中…</div>';
         const usersP = loadUsers(kw || null);   // 并行加载用户结果，与视频搜索互不影响
         try {
@@ -257,8 +327,20 @@
             }
             const list = Array.isArray(res.data) ? res.data : [];
             await usersP;   // 等用户结果就绪后再决定是否显示"没有找到"
-            renderKnowledgePanel(kw, list);
+            knowledgePanel.style.display = 'none'; knowledgePanel.innerHTML = '';
+
+            // 搜索态：用大知识面板 + 横向视频货架替代普通网格，贴近截图
+            if (kw && list.length) {
+                renderEntityPanel(kw, list);
+                shortsShelf.style.display = 'none'; shortsShelf.innerHTML = '';
+                grid.style.display = 'none'; grid.innerHTML = '';
+                empty.style.display = 'none';
+                return;
+            }
+            setEntityMode(false);
+            entityPanel.style.display = 'none'; entityPanel.innerHTML = '';
             loadShortsShelf(kw);
+
             if (!list.length) {
                 grid.innerHTML = '';
                 if (kw) {
@@ -277,6 +359,10 @@
             }
             grid.innerHTML = list.map(card).join('');
         } catch (e) {
+            setEntityMode(false);
+            entityPanel.style.display = 'none'; entityPanel.innerHTML = '';
+            shortsShelf.style.display = 'none'; shortsShelf.innerHTML = '';
+            grid.style.display = 'grid';
             grid.innerHTML = '';
             empty.textContent = '加载失败：' + e.message;
             empty.style.display = 'block';
