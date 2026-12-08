@@ -772,6 +772,7 @@ html.has-sb[data-sb="mini"] body { padding-left: 72px; }
 .search-term {
     position: relative;
     display: inline-block;
+    margin-right: 18px; /* 给右上角放大镜留出空间，避免和后面的词挤在一起 */
     color: inherit;
     text-decoration: underline dashed var(--link);
     text-underline-offset: 3px;
