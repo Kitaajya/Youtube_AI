@@ -24,7 +24,11 @@
     const empty = document.getElementById('empty');
     const chips = document.getElementById('chips');
     const userResults = document.getElementById('user-results');
+    const channelPanel = document.getElementById('channel-panel');
+    const shortsShelf = document.getElementById('shorts-shelf');
+    const knowledgePanel = document.getElementById('knowledge-panel');
     const q = new URLSearchParams(location.search).get('q');
+    const SHORTS_IC = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.2 2.2 4.6 13.4h4.3L7.6 21.8l8.6-11.6h-4.5l1.4-8z"/></svg>';
 
     // 用户搜索结果卡片：头像 + 昵称 + 用户名，点击进 TA 的频道
     function userCard(usr) {
@@ -42,50 +46,104 @@
     }
     async function loadUsers(kw) {
         if (!userResults) return;
-        if (!kw) { userResults.style.display = 'none'; userResults.innerHTML = ''; return; }
+        if (!kw) {
+            userResults.style.display = 'none'; userResults.innerHTML = '';
+            channelPanel.style.display = 'none'; channelPanel.innerHTML = '';
+            return;
+        }
         try {
             const res = await YT.api.get('/api/user/search', { keyword: kw });
             const list = Array.isArray(res.data) ? res.data : [];
-            if (!list.length) { userResults.style.display = 'none'; userResults.innerHTML = ''; return; }
-            const head = `<div class="user-results-title">用户</div><div class="user-results-list">${list.map(userCard).join('')}</div>`;
-            userResults.innerHTML = head;
-            userResults.style.display = 'block';
+            if (!list.length) {
+                userResults.style.display = 'none'; userResults.innerHTML = '';
+                channelPanel.style.display = 'none'; channelPanel.innerHTML = '';
+                return;
+            }
+            // 第一个用户做成 YouTube 频道头部
+            const first = list[0];
+            const uid = YT.pick(first, 'userId', 'user_id');
+            const nick = YT.pick(first, 'nickname') || uid;
+            const uname = YT.pick(first, 'username') || uid;
+            const av = YT.pick(first, 'avatar');
+            const subs = YT.pick(first, 'subscriber_count', 'subscriberCount', 'fans');
+            const desc = YT.pick(first, 'signature', 'bio', 'description') || '这个频道还没有简介。';
+            channelPanel.innerHTML = `
+                ${YT.avatarHtml(nick, av, 'lg')}
+                <div class="channel-info">
+                    <div class="channel-name">${YT.esc(nick)}</div>
+                    <div class="channel-handle">@${YT.esc(uname)}${subs ? ' · ' + YT.fmtNum(subs) + ' 位订阅者' : ''}</div>
+                    <div class="channel-desc">${YT.esc(desc)}</div>
+                </div>
+                <button class="btn light" id="ch-sub" type="button">订阅</button>`;
+            channelPanel.style.display = 'flex';
+            const subBtn = document.getElementById('ch-sub');
+            if (subBtn) subBtn.onclick = () => YT.toast('订阅功能开发中');
+
+            // 其余用户仍然用小卡片列出
+            const rest = list.slice(1);
+            userResults.innerHTML = rest.length
+                ? `<div class="user-results-title">其他用户</div><div class="user-results-list">${rest.map(userCard).join('')}</div>`
+                : '';
+            userResults.style.display = rest.length ? 'block' : 'none';
         } catch (e) {
-            userResults.style.display = 'none';
-            userResults.innerHTML = '';
+            userResults.style.display = 'none'; userResults.innerHTML = '';
+            channelPanel.style.display = 'none'; channelPanel.innerHTML = '';
         }
     }
 
-    function renderChips(cats) {
+    function hidePanels() {
+        channelPanel.style.display = 'none'; channelPanel.innerHTML = '';
+        shortsShelf.style.display = 'none'; shortsShelf.innerHTML = '';
+        knowledgePanel.style.display = 'none'; knowledgePanel.innerHTML = '';
+        userResults.style.display = 'none'; userResults.innerHTML = '';
+    }
+
+    // 贴近 YouTube 的筛选条：全部 / Shorts / 未观看 / 视频 / 最近上传 / 直播 / 热榜 / 筛选
+    function renderChips() {
         chips.innerHTML = '';
-        const lbl = document.createElement('span');
-        lbl.className = 'chip-lbl';
-        lbl.textContent = '热门标签';
-        chips.appendChild(lbl);
-
-        //硬编码添加一个“热榜”按钮
-        const hotBtn = document.createElement('button');
-        hotBtn.className = 'chip';
-        hotBtn.textContent = '🔥 全站热榜';
-        hotBtn.onclick = () => {
-            chips.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
-            hotBtn.classList.add('active');
-            loadHotVideos(); // 调用新的加载函数
-        };
-        chips.appendChild(hotBtn);
-
-        // 原来的分类按钮
-        ['全部视频', ...cats].forEach((c, i) => {
+        const labels = ['全部', 'Shorts', '未观看', '视频', '最近上传', '直播', '🔥 热榜'];
+        labels.forEach((label, i) => {
             const b = document.createElement('button');
-            b.className = 'chip' + (i === 0 && !q ? ' active' : ''); // 如果没搜索词，默认选中“全部视频”
-            b.textContent = c;
+            b.className = 'chip' + (i === 0 && !q ? ' active' : '');
+            b.textContent = label;
             b.onclick = () => {
                 chips.querySelectorAll('.chip').forEach(x => x.classList.remove('active'));
                 b.classList.add('active');
-                load(c === '全部视频' ? null : c);
+                if (label === '🔥 热榜') { hidePanels(); loadHotVideos(); return; }
+                if (label === 'Shorts') { hidePanels(); loadShortsToGrid(); return; }
+                if (label === '未观看') { YT.toast(u ? '未观看筛选开发中' : '登录后可按观看记录筛选'); return; }
+                if (label === '直播') { YT.toast('暂无直播内容'); return; }
+                load(q || null);
             };
             chips.appendChild(b);
         });
+        const f = document.createElement('button');
+        f.className = 'chip filter-btn';
+        f.type = 'button';
+        f.textContent = '⚙ 筛选';
+        f.onclick = () => YT.toast('筛选面板开发中');
+        chips.appendChild(f);
+    }
+
+    // 点 Shorts 筛选时，主网格直接展示短视频
+    async function loadShortsToGrid() {
+        empty.style.display = 'none';
+        grid.innerHTML = '<div class="empty">加载短视频中…</div>';
+        try {
+            const res = await YT.api.get('/api/video/select/short', { size: 30, offset: 0 });
+            const list = Array.isArray(res.data) ? res.data : [];
+            if (!list.length) {
+                grid.innerHTML = '';
+                empty.textContent = '暂无短视频';
+                empty.style.display = 'block';
+                return;
+            }
+            grid.innerHTML = list.map(card).join('');
+        } catch (e) {
+            grid.innerHTML = '';
+            empty.textContent = '短视频加载失败：' + e.message;
+            empty.style.display = 'block';
+        }
     }
 
     function card(v) {
@@ -134,6 +192,56 @@
     }
 
 
+    // Shorts 横排货架：搜索时优先展示标题命中的短视频，没命中就用最新短视频
+    async function loadShortsShelf(kw) {
+        try {
+            const res = await YT.api.get('/api/video/select/short', { size: 30, offset: 0 });
+            const all = Array.isArray(res.data) ? res.data : [];
+            const matched = kw ? all.filter(v => String(YT.pick(v, 'title', '')).includes(kw)) : all;
+            const list = (matched.length ? matched : all).slice(0, 8);
+            if (!list.length) { shortsShelf.style.display = 'none'; shortsShelf.innerHTML = ''; return; }
+            shortsShelf.innerHTML = `
+                <div class="shelf-head">${SHORTS_IC}<span>Shorts</span></div>
+                <div class="shorts-row">${list.map(v => {
+                    const id = encodeURIComponent(YT.pick(v, 'id'));
+                    const title = YT.esc(YT.pick(v, 'title') || '未命名短视频');
+                    const views = YT.fmtNum(YT.pick(v, 'view_count', 'viewCount'));
+                    return `<div class="short-card" onclick="location.href='shorts.html'">
+                        ${YT.thumb(v)}
+                        <div class="title">${title}</div>
+                        <div class="sub">${views} 次观看</div>
+                    </div>`;
+                }).join('')}</div>`;
+            shortsShelf.style.display = 'block';
+        } catch (e) {
+            shortsShelf.style.display = 'none'; shortsShelf.innerHTML = '';
+        }
+    }
+
+    // 右侧知识面板：搜索词 + 相关视频，贴近 YouTube 搜索页右栏
+    function renderKnowledgePanel(kw, list) {
+        if (!kw || !list.length) {
+            knowledgePanel.style.display = 'none'; knowledgePanel.innerHTML = '';
+            return;
+        }
+        const rest = list.slice(1, 5);
+        knowledgePanel.innerHTML = `
+            <div class="knowledge-card">
+                <div class="kd-title">${YT.esc(kw)}</div>
+                <div class="kd-sub">相关视频 · ${YT.fmtNum(list.length)} 个结果</div>
+                <div class="kd-hero">${YT.thumb(list[0])}</div>
+                <div class="kd-list">${rest.map(v => {
+                    const title = YT.esc(YT.pick(v, 'title') || '未命名视频');
+                    const up = YT.esc(YT.pick(v, 'uploader', 'up_name') || '');
+                    return `<div class="kd-item" onclick="location.href='watch.html?id=${encodeURIComponent(YT.pick(v, 'id'))}'">
+                        <div class="kd-thumb">${YT.thumb(v)}</div>
+                        <div class="kd-txt"><div class="kd-t">${title}</div><div class="kd-m">${up}</div></div>
+                    </div>`;
+                }).join('')}</div>
+            </div>`;
+        knowledgePanel.style.display = 'block';
+    }
+
     async function load(kw) {
         empty.style.display = 'none';
         grid.innerHTML = '<div class="empty">加载中…</div>';
@@ -149,6 +257,8 @@
             }
             const list = Array.isArray(res.data) ? res.data : [];
             await usersP;   // 等用户结果就绪后再决定是否显示"没有找到"
+            renderKnowledgePanel(kw, list);
+            loadShortsShelf(kw);
             if (!list.length) {
                 grid.innerHTML = '';
                 if (kw) {
@@ -173,8 +283,7 @@
         }
     }
 
-    const cats = ['音乐', '游戏', '科技', '美食', '旅行','猎奇','恐怖','电影','军事','全球'];
-    renderChips(cats);
+    renderChips();
     load(q || null);
 })();
 

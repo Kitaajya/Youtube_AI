@@ -649,6 +649,7 @@ const YT = (() => {
         const rail = '<div class="sb-rail">'
             + item(IC.home, '首页', { href: 'index.html', active: isHome })
             + item(IC.shorts, 'Shorts', { href: 'shorts.html', active: isShorts })
+            + item(IC.subs, '订阅', { href: 'profile.html' })
             + item(IC.you, '你', { href: 'profile.html', active: isYou })
             + item(IC.history, '历史', { href: 'history.html', active: isHistory })
             + '</div>';
@@ -662,15 +663,17 @@ const YT = (() => {
             + item(IC.you, '你', { href: 'profile.html', active: isYou })
             + item(IC.history, '历史', { href: 'history.html', active: isHistory })
             + '</div>'
-            + (u ? '' : '<div class="sb-sec sb-guest">登录后可点赞、评论和订阅。<br><a href="login.html" class="btn sm sb-signin">' + IC.you + '登录</a></div>')
+            + (u ? '' : '<div class="sb-sec sb-guest">Sign in to like videos, comment, and subscribe.<br><a href="login.html" class="btn primary sb-signin">Sign in</a></div>')
             + '<div class="sb-sec"><div class="sb-h">探索</div>'
             + item(IC.music, '音乐', { href: 'index.html?q=' + encodeURIComponent('音乐') })
-            + item(IC.live, '直播', { href: 'index.html?q=' + encodeURIComponent('直播') })
             + item(IC.gaming, '游戏', { href: 'index.html?q=' + encodeURIComponent('游戏') })
+            + item(IC.grid, 'Playables', { toast: 'Playables 暂未开放' })
             + '<a class="sb-item" id="yt-sb-more">' + IC.chev + '<span class="sb-lbl">显示更多</span></a>'
             + '<div class="sb-more-items" id="yt-sb-more-list">' + more + '</div>'
             + '</div>'
             + '<div class="sb-sec"><div class="sb-h">YouTube 的更多产品</div>'
+            + item(IC.subs, 'YouTube Premium', { toast: 'YouTube Premium 暂未开放' })
+            + item(IC.music, 'YouTube Music', { toast: 'YouTube Music 暂未开放' })
             + item(IC.kids, 'YouTube Kids', { toast: 'YouTube Kids 暂未开放' })
             + '</div>'
             + '<div class="sb-sec">'
