@@ -917,8 +917,8 @@ const YT = (() => {
         refreshMyAvatar(); // 本地没缓存头像时，去后端补一张，顶栏任何页面都能显示
     }
 
-    // ---------- 评论区可搜索词：自动识别评论里的名词/技术词，加下划线 + 右上角放大镜 ----------
-    // 纯前端实现，不依赖词库接口：疑问句里被问的对象、英文技术词、中文分词名词都会被标出。
+    // ---------- 评论区智能词条（抖音小蓝词）：自动识别实体/话题词，蓝色可点 + 放大镜直达搜索 ----------
+    // 纯前端实现：疑问句对象 + 话题词表 + 中文分词话题词 + 英文技术词，最多标 4 个。
 
     // 没有搜索价值的泛词、语气词，标出来反而打扰阅读
     const SEARCH_STOP = new Set([
@@ -931,14 +931,34 @@ const YT = (() => {
         '喜欢', '看完', '感觉', '应该', '可能', '需要', '建议', '方法', '原因', 'script', 'alert'
     ]);
 
-    // 疑问句模式：优先抓用户真正想问的对象（"什么是Java"→Java）
+    // 疑问句 / 求推荐模式：优先抓用户真正想搜的对象（"什么是Java"→Java，"AI总结去哪了"→AI总结）
     const ASK_PATTERNS = [
         /什么是([^\s，。？！?！,.;；]{2,12})/g,
         /([^\s，。？！?！,.;；]{2,12})是什么/g,
         /如何(?:使用|实现|配置|安装|学习|理解)?([^\s，。？！?！,.;；]{2,12})/g,
         /([^\s，。？！?！,.;；]{2,12})(?:怎么用|怎么学|怎么配置|怎么实现)/g,
-        /([^\s，。？！?！,.;；]{2,12})和([^\s，。？！?！,.;；]{2,12})的?区别/g
+        /([^\s，。？！?！,.;；]{2,12})和([^\s，。？！?！,.;；]{2,12}?)的?区别/g,
+        /([^\s，。？！?！,.;；]{2,10})(?:去哪了|在哪|哪里有|哪里找|哪里买)/g,
+        /(?:求推荐|想看|想学|想找|想买|想|求)([^\s，。？！?！,.;；]{2,10})/g,
+        /([^\s，。？！?！,.;；]{2,10})(?:教程|攻略|测评|推荐|清单|怎么做|怎么学|是什么意思)/g
     ];
+    // 常见可搜索实体/话题词（技术词 + 泛兴趣词），命中即标蓝
+    const SMART_DICT = [
+        'Java', 'Java基础', 'Java进阶', 'Java面试', 'Spring', 'Spring Boot', 'SpringCloud',
+        'MyBatis', 'MySQL', 'Redis', 'MongoDB', 'Docker', 'Kubernetes', 'K8s', 'Linux', 'Git',
+        'Maven', 'Nginx', 'Vue', 'React', 'Angular', 'Node.js', 'TypeScript', 'JavaScript',
+        'HTML', 'CSS', 'Python', 'Go语言', 'C语言', 'Rust', 'PHP', '算法', '数据结构',
+        '设计模式', '多线程', '线程池', 'JVM', 'GC', '集合框架', '微服务', '分布式', '高并发',
+        '数据库', '前端开发', '后端开发', '全栈开发', '面试题', '简历优化', '源码解析',
+        '项目实战', 'DeepSeek', 'ChatGPT', '人工智能', '大模型', 'AI绘画', 'AI总结', 'AIGC',
+        '减肥食谱', '减脂餐', '显瘦穿搭', '通勤穿搭', '早八穿搭', '护肤', '化妆', '健身',
+        '瑜伽', '露营', '旅行攻略', '美食教程', '拍照技巧', '手机摄影', '滤镜', '壁纸',
+        '头像', '表情包', '考研', '高考', '英语', '四六级', '面试技巧', '求职', '旅行',
+        '美食', '游戏攻略', '电影推荐', '电视剧', '小说推荐', '歌曲', 'iPhone', '华为',
+        '小米', '苹果', '特斯拉', '耐克', '优衣库'
+    ];
+    // 话题词常见后缀：用中文分词结果兜底，只认明显有搜索价值的词
+    const TOPIC_TAIL = /(教程|攻略|测评|推荐|清单|神器|好物|食谱|穿搭|护肤|健身|减肥|面试|简历|考研|高考|留学|旅游|露营|美食|拍照|滤镜|壁纸|头像|文案|游戏|电影|电视剧|小说|歌曲|手机|电脑|相机|耳机|键盘|显卡|系统|软件|网站|框架|数据库|算法|源码|项目|经验)$/;
     // 英文技术词：Java / Python / Node.js / Spring 等
     const EN_WORD_RE = /\b[A-Za-z][A-Za-z0-9.]*\b/g;
     // C++ / C# 的 + # 不属于 \b 单词边界，单独识别
@@ -952,7 +972,8 @@ const YT = (() => {
         const raw = String(text == null ? '' : text);
         const found = [];
         const add = w => {
-            const t = String(w || '').trim();
+            let t = String(w || '').trim();
+            t = t.replace(/^(?:求推荐|求教|想看|想学|想找|想买|请问|问一下|求|想|帮)+/, ''); // 去掉捕获到的引导词
             if (!t || SEARCH_STOP.has(t) || found.includes(t)) return;
             if (/^[\s\p{P}\p{S}]+$/u.test(t)) return;           // 纯标点/符号
             if (/[\u4e00-\u9fa5]/.test(t)) {                     // 中文词 2~8 字
@@ -961,6 +982,7 @@ const YT = (() => {
             found.push(t);
         };
 
+        SMART_DICT.forEach(t => { if (raw.includes(t)) add(t); });
         ASK_PATTERNS.forEach(re => {
             re.lastIndex = 0;
             let m;
@@ -971,9 +993,32 @@ const YT = (() => {
         let em;
         while ((em = EN_WORD_RE.exec(raw)) !== null) add(em[0]);
 
-        // 不启用中文分词兜底：否则普通陈述句会被标得满屏下划线。
-        // 疑问句里的中文对象已被上面的模式抓住，足够覆盖"问问题"这个场景。
-        return found.slice(0, 4);
+        // 中文分词兜底：只保留话题词表命中或带明显话题后缀的词，避免普通陈述句满屏下划线
+        if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+            try {
+                const seg = new Intl.Segmenter('zh-CN', { granularity: 'word' });
+                for (const part of seg.segment(raw)) {
+                    if (!part.isWordLike) continue;
+                    const t = String(part.segment).trim();
+                    if (!/[\u4e00-\u9fa5]/.test(t) || t.length < 2 || t.length > 6) continue;
+                    if (SMART_DICT.includes(t) || TOPIC_TAIL.test(t)) add(t);
+                }
+            } catch (e) { /* 旧浏览器没有 Segmenter 时跳过 */ }
+        }
+
+        // 去掉被更长词条包含、且没有独立出现的碎片词（AI总结 里的 AI、减肥食谱 里的 减肥）
+        const countStandalone = (text, w) => {
+            const escRe = w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            const re = /[\u4e00-\u9fa5]/.test(w)
+                ? new RegExp(escRe, 'g')
+                : new RegExp('\\b' + escRe + '\\b', 'g');
+            return (text.match(re) || []).length;
+        };
+        const cleaned = found.filter((w, i) => !found.some((other, j) => {
+            if (i === j || other.length <= w.length || !other.includes(w)) return false;
+            return countStandalone(raw.split(other).join(''), w) === 0;
+        }));
+        return cleaned.slice(0, 4);
     }
 
     // 纯文本 → 带标记的 HTML（先整体转义，再占位符替换，避免 XSS 与二次解析）
