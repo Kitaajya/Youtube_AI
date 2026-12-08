@@ -288,27 +288,50 @@
     }
 
     // 右侧知识面板：搜索词 + 相关视频，贴近 YouTube 搜索页右栏
+    function videoDuration(v) {
+        const sec = Number(YT.pick(v, 'duration_sec', 'durationSec') || 0);
+        return sec > 0 ? Math.floor(sec / 60) + ':' + String(Math.floor(sec % 60)).padStart(2, '0') : '';
+    }
     function renderKnowledgePanel(kw, list) {
         if (!kw || !list.length) {
             knowledgePanel.style.display = 'none'; knowledgePanel.innerHTML = '';
             return;
         }
+        const hero = list[0];
+        const heroTitle = YT.esc(YT.pick(hero, 'title') || '未命名视频');
+        const heroUp = YT.esc(YT.pick(hero, 'uploader', 'up_name') || '');
+        const heroViews = YT.fmtNum(YT.pick(hero, 'view_count', 'viewCount'));
+        const heroTime = YT.timeAgo(YT.pick(hero, 'create_time'));
         const rest = list.slice(1, 5);
         knowledgePanel.innerHTML = `
+            <div class="kp-filters-row">
+                <button class="kp-filters" type="button">Filters <span aria-hidden="true">⚙</span></button>
+            </div>
             <div class="knowledge-card">
                 <div class="kd-title">${YT.esc(kw)}</div>
-                <div class="kd-sub">相关视频 · ${YT.fmtNum(list.length)} 个结果</div>
-                <div class="kd-hero">${YT.thumb(list[0])}</div>
+                <div class="kd-sub">视频 · ${YT.fmtNum(list.length)} 个结果</div>
+                <div class="kd-hero">
+                    ${YT.thumb(hero)}
+                    <div class="kd-hero-overlay">
+                        <div class="kd-hero-t">${heroTitle}</div>
+                        <div class="kd-hero-m">${heroUp} · ${heroViews} · ${heroTime}</div>
+                    </div>
+                </div>
                 <div class="kd-list">${rest.map(v => {
                     const title = YT.esc(YT.pick(v, 'title') || '未命名视频');
                     const up = YT.esc(YT.pick(v, 'uploader', 'up_name') || '');
+                    const views = YT.fmtNum(YT.pick(v, 'view_count', 'viewCount'));
+                    const time = YT.timeAgo(YT.pick(v, 'create_time'));
+                    const dur = videoDuration(v);
                     return `<div class="kd-item" onclick="location.href='watch.html?id=${encodeURIComponent(YT.pick(v, 'id'))}'">
-                        <div class="kd-thumb">${YT.thumb(v)}</div>
-                        <div class="kd-txt"><div class="kd-t">${title}</div><div class="kd-m">${up}</div></div>
+                        <div class="kd-thumb">${YT.thumb(v)}${dur ? '<span class="kd-dur">' + dur + '</span>' : ''}</div>
+                        <div class="kd-txt"><div class="kd-t">${title}</div><div class="kd-m">${up} · ${views} · ${time}</div></div>
                     </div>`;
                 }).join('')}</div>
             </div>`;
         knowledgePanel.style.display = 'block';
+        const filters = knowledgePanel.querySelector('.kp-filters');
+        if (filters) filters.onclick = () => YT.toast('筛选面板开发中');
     }
 
     async function load(kw) {
@@ -329,9 +352,10 @@
             await usersP;   // 等用户结果就绪后再决定是否显示"没有找到"
             knowledgePanel.style.display = 'none'; knowledgePanel.innerHTML = '';
 
-            // 搜索态：用大知识面板 + 横向视频货架替代普通网格，贴近截图
+            // 搜索态：主区用大知识面板 + 横向视频货架，右栏填充相关视频（YouTube 同款）
             if (kw && list.length) {
                 renderEntityPanel(kw, list);
+                renderKnowledgePanel(kw, list);
                 shortsShelf.style.display = 'none'; shortsShelf.innerHTML = '';
                 grid.style.display = 'none'; grid.innerHTML = '';
                 empty.style.display = 'none';

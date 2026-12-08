@@ -282,7 +282,6 @@ html.has-sb[data-sb="mini"] body { padding-left: 72px; }
 }
 .results-main { min-width: 0; }
 .results-side { padding: 12px 16px 32px 0; min-width: 0; }
-#feed.entity-mode .results-layout { grid-template-columns: 1fr; }
 @media (max-width: 1280px) {
     .results-layout { grid-template-columns: 1fr; }
     .results-side { display: none !important; }
@@ -388,26 +387,48 @@ html.has-sb[data-sb="mini"] body { padding-left: 72px; }
 .short-card .sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
 
 /* 右侧知识面板 */
+.kp-filters-row { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.kp-filters {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 34px; padding: 0 14px; border: none; border-radius: 18px;
+    background: transparent; color: var(--text-primary); font-size: 14px;
+}
+.kp-filters:hover { background: var(--surface-hover); }
 .knowledge-card {
     position: sticky; top: 110px;
     background: var(--surface-2); border-radius: 12px; padding: 16px;
 }
 .kd-title { font-size: 18px; font-weight: 600; word-break: break-word; }
 .kd-sub { font-size: 13px; color: var(--text-secondary); margin: 4px 0 12px; }
-.kd-hero { aspect-ratio: 16/9; border-radius: 10px; overflow: hidden; background: #000; }
+.kd-hero {
+    position: relative; aspect-ratio: 16/9; border-radius: 10px;
+    overflow: hidden; background: #000;
+}
 .kd-hero .thumb {
     height: 100%; border-radius: 0; overflow: hidden;
     display: flex; align-items: center; justify-content: center;
 }
+.kd-hero-overlay {
+    position: absolute; inset: auto 0 0 0;
+    padding: 28px 12px 10px; color: #fff;
+    background: linear-gradient(transparent, rgba(0,0,0,.85));
+}
+.kd-hero-t { font-size: 15px; font-weight: 600; line-height: 1.3; text-shadow: 0 1px 2px #000; }
+.kd-hero-m { font-size: 11px; color: rgba(255,255,255,.8); margin-top: 3px; }
 .kd-list { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; }
 .kd-item { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; }
 .kd-item .kd-thumb {
-    width: 110px; aspect-ratio: 16/9; border-radius: 6px; overflow: hidden;
-    flex: none; background: #000;
+    position: relative; width: 110px; aspect-ratio: 16/9; border-radius: 6px;
+    overflow: hidden; flex: none; background: #000;
 }
 .kd-item .kd-thumb .thumb {
     height: 100%; border-radius: 0; overflow: hidden;
     display: flex; align-items: center; justify-content: center;
+}
+.kd-dur {
+    position: absolute; right: 3px; bottom: 3px;
+    padding: 1px 3px; border-radius: 3px;
+    background: rgba(0,0,0,.8); color: #fff; font-size: 10px;
 }
 .kd-item .kd-txt { min-width: 0; }
 .kd-item .kd-t {
