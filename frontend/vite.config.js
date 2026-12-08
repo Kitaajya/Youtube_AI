@@ -38,7 +38,7 @@ const input = Object.fromEntries(
  * 1. AI 接口返回 Flux<String> 流式数据，前端用 response.body.getReader() 逐块读取。
  *    http-proxy 默认会在空闲一段时间后掐断连接，因此把 timeout / proxyTimeout 都设为 0（不超时），
  *    否则「AI 总结评论区」这类长回复会在中途断流。
- * 2. 视频上传限制是 1024MB，代理层不能限制请求体大小，也不能提前超时。
+ * 2. 视频上传限制是 2048MB（2GB），代理层不能限制请求体大小，也不能提前超时。
  */
 export default defineConfig(({ mode }) => {
     const env = loadEnv(mode, fileURLToPath(new URL('./', import.meta.url)), '');

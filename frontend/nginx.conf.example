@@ -26,9 +26,9 @@ server {
     root   D:/nginx/html/dist;
     index  index.html;
 
-    # 前端上传限制要和后端 application.properties 的 1024MB 对齐，
+    # 前端上传限制要和后端 application.properties 的 2048MB（2GB）对齐，
     # 否则大视频会被 Nginx 以 413 拦下，根本到不了后端
-    client_max_body_size 1024m;
+    client_max_body_size 2048m;
 
     location / {
         try_files $uri $uri/ /index.html;

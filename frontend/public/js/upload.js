@@ -96,7 +96,7 @@
         drop.classList.toggle('has', !!f);
         $('#file-hint').innerHTML = f
             ? `已选择：<b>${YT.esc(f.name)}</b>（${(f.size / 1048576).toFixed(1)} MB）`
-            : '支持 mp4 / webm / mov 等浏览器可播放格式，最大 1GB';
+            : '支持 mp4 / webm / mov 等浏览器可播放格式，最大 2GB';
     }
     fileIn.addEventListener('change', reflect);
 
