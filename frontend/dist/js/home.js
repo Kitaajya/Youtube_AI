@@ -30,6 +30,12 @@
     const shortsShelf = document.getElementById('shorts-shelf');
     const knowledgePanel = document.getElementById('knowledge-panel');
     const q = new URLSearchParams(location.search).get('q');
+
+    // 只有右栏有内容时才占 320px，否则首页右侧会空一大块
+    const setSide = on => {
+        feed.classList.toggle('with-side', !!on);
+        knowledgePanel.style.display = on ? 'block' : 'none';
+    };
     const SHORTS_IC = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10.2 2.2 4.6 13.4h4.3L7.6 21.8l8.6-11.6h-4.5l1.4-8z"/></svg>';
 
     // 用户搜索结果卡片：头像 + 昵称 + 用户名，点击进 TA 的频道
@@ -98,7 +104,7 @@
         channelPanel.style.display = 'none'; channelPanel.innerHTML = '';
         entityPanel.style.display = 'none'; entityPanel.innerHTML = '';
         shortsShelf.style.display = 'none'; shortsShelf.innerHTML = '';
-        knowledgePanel.style.display = 'none'; knowledgePanel.innerHTML = '';
+        setSide(false); knowledgePanel.innerHTML = '';
         userResults.style.display = 'none'; userResults.innerHTML = '';
     }
 
@@ -294,7 +300,7 @@
     }
     function renderKnowledgePanel(kw, list) {
         if (!kw || !list.length) {
-            knowledgePanel.style.display = 'none'; knowledgePanel.innerHTML = '';
+            setSide(false); knowledgePanel.innerHTML = '';
             return;
         }
         const hero = list[0];
@@ -329,9 +335,73 @@
                     </div>`;
                 }).join('')}</div>
             </div>`;
-        knowledgePanel.style.display = 'block';
+        setSide(true);
         const filters = knowledgePanel.querySelector('.kp-filters');
         if (filters) filters.onclick = () => YT.toast('筛选面板开发中');
+    }
+
+    // 首页右栏随机视频：从当前视频流里随机抽，点“换一批”重新抽
+    let randomVideos = [];
+    function shuffled(list) {
+        const a = list.slice();
+        for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const t = a[i]; a[i] = a[j]; a[j] = t;
+        }
+        return a;
+    }
+    function drawRandomPanel() {
+        if (!randomVideos.length) { setSide(false); return; }
+        const pool = shuffled(randomVideos);
+        const hero = pool[0];
+        const rest = pool.slice(1, 5);
+        const heroId = encodeURIComponent(YT.pick(hero, 'id'));
+        const heroTitle = YT.esc(YT.pick(hero, 'title') || '未命名视频');
+        const heroUp = YT.esc(YT.pick(hero, 'uploader', 'up_name') || '未知UP主');
+        const heroViews = YT.fmtNum(YT.pick(hero, 'view_count', 'viewCount'));
+        const heroTime = YT.timeAgo(YT.pick(hero, 'create_time'));
+        knowledgePanel.innerHTML = `
+            <div class="rp-head">
+                <span class="rp-title">随机视频</span>
+                <button class="rp-refresh" type="button" title="重新随机">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                        <path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/>
+                    </svg>
+                    换一批
+                </button>
+            </div>
+            <div class="rp-card" onclick="location.href='watch.html?id=${heroId}'">
+                ${YT.thumb(hero)}
+                <div class="rp-info">
+                    <div class="rp-t">${heroTitle}</div>
+                    <div class="rp-m">${heroUp} · ${heroViews}次观看 · ${heroTime}</div>
+                </div>
+            </div>
+            ${rest.length ? `<div class="rp-more">再看看这些
+                <div class="kd-list">${rest.map(v => {
+                    const id = encodeURIComponent(YT.pick(v, 'id'));
+                    const title = YT.esc(YT.pick(v, 'title') || '未命名视频');
+                    const up = YT.esc(YT.pick(v, 'uploader', 'up_name') || '');
+                    const views = YT.fmtNum(YT.pick(v, 'view_count', 'viewCount'));
+                    const time = YT.timeAgo(YT.pick(v, 'create_time'));
+                    const dur = videoDuration(v);
+                    return `<div class="kd-item" onclick="location.href='watch.html?id=${id}'">
+                        <div class="kd-thumb">${YT.thumb(v)}${dur ? '<span class="kd-dur">' + dur + '</span>' : ''}</div>
+                        <div class="kd-txt"><div class="kd-t">${title}</div><div class="kd-m">${up} · ${views} · ${time}</div></div>
+                    </div>`;
+                }).join('')}</div>
+            </div>` : ''}`;
+        setSide(true);
+        const refresh = knowledgePanel.querySelector('.rp-refresh');
+        if (refresh) refresh.onclick = drawRandomPanel;
+    }
+    function renderRandomPanel(list) {
+        randomVideos = Array.isArray(list) ? list.slice() : [];
+        if (!randomVideos.length) {
+            setSide(false); knowledgePanel.innerHTML = '';
+            return;
+        }
+        drawRandomPanel();
     }
 
     async function load(kw) {
@@ -350,7 +420,7 @@
             }
             const list = Array.isArray(res.data) ? res.data : [];
             await usersP;   // 等用户结果就绪后再决定是否显示"没有找到"
-            knowledgePanel.style.display = 'none'; knowledgePanel.innerHTML = '';
+            setSide(false); knowledgePanel.innerHTML = '';
 
             // 搜索态：主区用大知识面板 + 横向视频货架，右栏填充相关视频（YouTube 同款）
             if (kw && list.length) {
@@ -364,6 +434,7 @@
             setEntityMode(false);
             entityPanel.style.display = 'none'; entityPanel.innerHTML = '';
             loadShortsShelf(kw);
+            if (!kw) renderRandomPanel(list);   // 首页右栏填充随机视频
 
             if (!list.length) {
                 grid.innerHTML = '';
@@ -386,6 +457,7 @@
             setEntityMode(false);
             entityPanel.style.display = 'none'; entityPanel.innerHTML = '';
             shortsShelf.style.display = 'none'; shortsShelf.innerHTML = '';
+            setSide(false);
             grid.style.display = 'grid';
             grid.innerHTML = '';
             empty.textContent = '加载失败：' + e.message;

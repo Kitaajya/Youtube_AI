@@ -276,14 +276,16 @@ html.has-sb[data-sb="mini"] body { padding-left: 72px; }
 .start-card .sc-s { font-size: 15px; color: var(--text-secondary); margin-top: 14px; }
 
 /* ---------- 首页/搜索结果：贴近 YouTube 的双栏布局 ---------- */
+/* 默认单栏；只有右栏真的有内容时才预留 320px，避免右侧空一大块 */
 .results-layout {
-    display: grid; grid-template-columns: minmax(0, 1fr) 320px;
+    display: grid; grid-template-columns: minmax(0, 1fr);
     gap: 24px; align-items: start;
 }
+#feed.with-side .results-layout { grid-template-columns: minmax(0, 1fr) 320px; }
 .results-main { min-width: 0; }
 .results-side { padding: 12px 16px 32px 0; min-width: 0; }
 @media (max-width: 1280px) {
-    .results-layout { grid-template-columns: 1fr; }
+    #feed.with-side .results-layout { grid-template-columns: 1fr; }
     .results-side { display: none !important; }
 }
 .chips { justify-content: flex-start; }
@@ -436,6 +438,33 @@ html.has-sb[data-sb="mini"] body { padding-left: 72px; }
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
 .kd-item .kd-m { font-size: 11px; color: var(--text-secondary); margin-top: 3px; }
+
+/* 右栏随机视频：首页没有搜索词时填充空白区域 */
+.rp-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin: 4px 0 12px;
+}
+.rp-title { font-size: 16px; font-weight: 600; color: var(--text-primary); }
+.rp-refresh {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 32px; padding: 0 12px; border: 1px solid var(--border);
+    border-radius: 18px; background: var(--surface-2);
+    color: var(--text-primary); font-size: 12px; cursor: pointer;
+}
+.rp-refresh:hover { background: var(--surface-hover); }
+.rp-card { cursor: pointer; }
+.rp-card .thumb {
+    aspect-ratio: 16/9; border-radius: 12px; overflow: hidden;
+    background: #000; display: flex; align-items: center; justify-content: center;
+}
+.rp-card .rp-info { padding: 10px 2px 4px; }
+.rp-card .rp-t {
+    font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--text-primary);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.rp-card .rp-m { font-size: 12px; color: var(--text-secondary); margin-top: 5px; }
+.rp-more { margin-top: 18px; font-size: 13px; color: var(--text-secondary); }
+.rp-more .kd-list { margin-top: 10px; }
 
 /* ---------- 播放页 ---------- */
 .watch { display: flex; gap: 24px; padding: 24px 32px; max-width: 1400px; margin: 0 auto; }
