@@ -917,12 +917,91 @@ const YT = (() => {
         refreshMyAvatar(); // 本地没缓存头像时，去后端补一张，顶栏任何页面都能显示
     }
 
+    // ---------- 评论区可搜索词：自动识别评论里的名词/技术词，加下划线 + 右上角放大镜 ----------
+    // 纯前端实现，不依赖词库接口：疑问句里被问的对象、英文技术词、中文分词名词都会被标出。
+
+    // 没有搜索价值的泛词、语气词，标出来反而打扰阅读
+    const SEARCH_STOP = new Set([
+        '什么', '怎么', '怎样', '为什么', '如何', '是否', '可以', '这个', '那个', '这些', '那些',
+        '一个', '一下', '真的', '其实', '就是', '不是', '没有', '这样', '那样', '现在', '今天',
+        '昨天', '明天', '觉得', '知道', '告诉', '看看', '说说', '聊聊', '请问', '问一下', '求助',
+        '大佬', '新手', '大家', '视频', '主播', '评论', '内容', '东西', '事情', '问题', '时候',
+        '地方', '情况', '意思', '答案', '谢谢', '感谢', '你好', '楼主', '兄弟', '朋友', '代码',
+        '区别', '配置', '理解', '使用', '实现', '安装', '学习', '真好', '讲得', '数据', '推荐',
+        '喜欢', '看完', '感觉', '应该', '可能', '需要', '建议', '方法', '原因', 'script', 'alert'
+    ]);
+
+    // 疑问句模式：优先抓用户真正想问的对象（"什么是Java"→Java）
+    const ASK_PATTERNS = [
+        /什么是([^\s，。？！?！,.;；]{2,12})/g,
+        /([^\s，。？！?！,.;；]{2,12})是什么/g,
+        /如何(?:使用|实现|配置|安装|学习|理解)?([^\s，。？！?！,.;；]{2,12})/g,
+        /([^\s，。？！?！,.;；]{2,12})(?:怎么用|怎么学|怎么配置|怎么实现)/g,
+        /([^\s，。？！?！,.;；]{2,12})和([^\s，。？！?！,.;；]{2,12})的?区别/g
+    ];
+    // 英文技术词：Java / Python / Node.js / Spring 等
+    const EN_WORD_RE = /\b[A-Za-z][A-Za-z0-9.]*\b/g;
+    // C++ / C# 的 + # 不属于 \b 单词边界，单独识别
+    const SPECIAL_TECH = ['C++', 'C#'];
+
+    // 放大镜用 SVG 画，不用 emoji
+    const SEARCH_IC = '<svg class="search-term-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"></circle><path d="M15.5 15.5 21 21"></path></svg>';
+
+    // 从一段评论里挑出值得搜索的词；疑问句和英文词优先，最多 4 个避免满屏下划线
+    function extractSearchTerms(text) {
+        const raw = String(text == null ? '' : text);
+        const found = [];
+        const add = w => {
+            const t = String(w || '').trim();
+            if (!t || SEARCH_STOP.has(t) || found.includes(t)) return;
+            if (/^[\s\p{P}\p{S}]+$/u.test(t)) return;           // 纯标点/符号
+            if (/[\u4e00-\u9fa5]/.test(t)) {                     // 中文词 2~8 字
+                if (t.length < 2 || t.length > 8) return;
+            } else if (t.length < 2) return;                     // 英文词至少 2 字符
+            found.push(t);
+        };
+
+        ASK_PATTERNS.forEach(re => {
+            re.lastIndex = 0;
+            let m;
+            while ((m = re.exec(raw)) !== null) for (let i = 1; i < m.length; i++) add(m[i]);
+        });
+        SPECIAL_TECH.forEach(t => { if (raw.includes(t)) add(t); });
+        EN_WORD_RE.lastIndex = 0;
+        let em;
+        while ((em = EN_WORD_RE.exec(raw)) !== null) add(em[0]);
+
+        // 不启用中文分词兜底：否则普通陈述句会被标得满屏下划线。
+        // 疑问句里的中文对象已被上面的模式抓住，足够覆盖"问问题"这个场景。
+        return found.slice(0, 4);
+    }
+
+    // 纯文本 → 带标记的 HTML（先整体转义，再占位符替换，避免 XSS 与二次解析）
+    function markSearchable(text) {
+        const raw = String(text == null ? '' : text);
+        const terms = extractSearchTerms(raw).sort((a, b) => b.length - a.length);
+        if (!terms.length) return esc(raw);
+        let html = esc(raw);
+        const tokens = [];
+        terms.forEach((word, i) => {
+            const safeWord = esc(word);
+            if (!safeWord || html.indexOf(safeWord) < 0) return;
+            const token = '\u0001S' + i + 'E';
+            tokens[i] = '<a class="search-term" href="index.html?q=' + encodeURIComponent(word)
+                + '" title="搜索：' + safeWord + '" data-term="' + safeWord + '">'
+                + safeWord + SEARCH_IC + '</a>';
+            html = html.split(safeWord).join(token);
+        });
+        return html.replace(/\u0001S(\d+)E/g, (m, i) => tokens[Number(i)] || '');
+    }
+
     document.addEventListener('DOMContentLoaded', renderHeader);
     // 生日贺卡：全站生效，仅登录用户且今天生日时弹一次
     document.addEventListener('DOMContentLoaded', () => { maybeBirthdayCard().catch(() => { }); });
 
     return { api, randId, user, requireLogin, logout, esc, pick, mediaUrl, thumb, timeAgo, fmtNum,
         fmtFull, toast, safeFrom, currentPath, FROM_KEY, IC, todayMD, isBirthdayToday, birthdayOf,
-        avatarHtml, myAvatar, refreshMyAvatar, commentEmoji };})();
+        avatarHtml, myAvatar, refreshMyAvatar, commentEmoji,
+        markSearchable };})();
 //截止2026/10/16/8:34，我已经修复了通知红点bug，以上的红点bug注释作废
 //2026/10/21/14:48 修复通知图标丢失及文字重复问题

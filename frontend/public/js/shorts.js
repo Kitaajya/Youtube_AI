@@ -346,7 +346,7 @@
             + avHtml
             + '<div class="sf-cbody"><div class="sfcname">' + YT.esc(who)
             + '<span style="float:right;color:var(--text-tertiary);font-size:12px;">' + YT.timeAgo(YT.pick(c, 'createTime', 'create_time')) + '</span></div>'
-            + '<div class="sfctext">' + YT.esc(YT.pick(c, 'contents') || YT.pick(c, 'content'))
+            + '<div class="sfctext">' + YT.markSearchable(YT.pick(c, 'contents') || YT.pick(c, 'content'))
             + YT.commentEmoji.html(c) + '</div>'
             + (isReply ? '' : '<button class="sf-creply" data-sf-reply="' + YT.esc(cid) + '">回复</button>')
             + '<div class="sf-reply-form" hidden>'

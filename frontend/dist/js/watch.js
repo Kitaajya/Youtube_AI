@@ -858,7 +858,7 @@
             <span class="avatar">${avInner}</span>
             <div class="body">
                 <div class="who">@${YT.esc(who)}<span class="time">${YT.timeAgo(YT.pick(c, 'create_time'))}</span></div>
-                <div class="text">${YT.esc(YT.pick(c, 'contents'))}${YT.commentEmoji.html(c)}</div>
+                <div class="text">${YT.markSearchable(YT.pick(c, 'contents'))}${YT.commentEmoji.html(c)}</div>
                 ${opBtns(c, isMine, commentUid)}
                 ${isReply ? '' : `<button class="toggle-replies" data-toggle="${YT.esc(cid)}" hidden></button>`}
                 <div class="edit-form" style="display:none;"></div>
