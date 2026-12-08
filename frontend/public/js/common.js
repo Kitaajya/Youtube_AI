@@ -989,7 +989,7 @@ const YT = (() => {
             const token = '\u0001S' + i + 'E';
             tokens[i] = '<a class="search-term" href="index.html?q=' + encodeURIComponent(word)
                 + '" title="搜索：' + safeWord + '" data-term="' + safeWord + '">'
-                + safeWord + SEARCH_IC + '</a>';
+                + '<span class="search-term-text">' + safeWord + '</span>' + SEARCH_IC + '</a>';
             html = html.split(safeWord).join(token);
         });
         return html.replace(/\u0001S(\d+)E/g, (m, i) => tokens[Number(i)] || '');

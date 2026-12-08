@@ -768,28 +768,29 @@ html.has-sb[data-sb="mini"] body { padding-left: 72px; }
 .user-card-nick { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .user-card-name { font-size: 12px; color: var(--text-tertiary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* ===== 评论区可搜索关键词：下划线 + 右上角 SVG 放大镜 ===== */
+/* ===== 评论区可搜索关键词：抖音风格（蓝色词 + 同行小放大镜） ===== */
 .search-term {
-    position: relative;
-    display: inline-block;
-    margin-right: 18px; /* 给右上角放大镜留出空间，避免和后面的词挤在一起 */
-    color: inherit;
-    text-decoration: underline dashed var(--link);
-    text-underline-offset: 3px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-right: 6px; /* 与后面的文字保持间距 */
+    color: var(--link);
+    text-decoration: none;
     cursor: pointer;
-    transition: color .15s;
+    transition: opacity .15s;
 }
-.search-term:hover { color: var(--link); }
+.search-term:hover { opacity: .8; }
+.search-term-text {
+    text-decoration: underline dashed currentColor;
+    text-underline-offset: 3px;
+}
 .search-term-ic {
-    position: absolute;
-    top: -7px;
-    right: -14px;
+    flex: none;
     width: 13px;
     height: 13px;
     padding: 1px;
     border-radius: 50%;
     background: var(--surface-2);
-    color: var(--link);
-    box-shadow: 0 0 0 1px var(--border);
+    color: currentColor;
     pointer-events: none; /* 点击穿透到词本身，避免点图标时跳出链接 */
 }
