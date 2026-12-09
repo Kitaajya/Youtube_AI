@@ -952,7 +952,9 @@ const YT = (() => {
                 return;
             }
             try {
-                const res = await api.get('/api/video/select/hot/video');
+                const res = await api.get('/api/video/select/hot/video', {
+                    viewerId: (typeof user === 'function' && (user() || {}).userId) || ''
+                });
                 const terms = pickHotTerms(res.data);
                 if (terms.length) { hotTermsCache = terms; hotTermsAt = Date.now(); }
             } catch (e) { /* 接口不可用时沿用兜底词条 */ }

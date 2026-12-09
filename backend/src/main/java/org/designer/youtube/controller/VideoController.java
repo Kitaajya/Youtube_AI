@@ -105,8 +105,9 @@ public class VideoController {
 
     //按照视频标题查询视频
     @GetMapping("/select/video/title")
-    public Result<List<Map<String, Object>>> selectVideoByTitle(@RequestParam String title) {
-        return Result.success(vs.selectVideoByTitle(title));
+    public Result<List<Map<String, Object>>> selectVideoByTitle(@RequestParam String title,
+                                                               @RequestParam(required = false, defaultValue = "") String viewerId) {
+        return Result.success(vs.selectVideoByTitle(title, viewerId));
     }
 
     // 查全部视频+UP主信息
@@ -118,14 +119,15 @@ public class VideoController {
     }
     //根据up主的昵称查询他的所有视频
     @GetMapping("/select/videos/upname")
-    public Result<List<Map<String, Object>>> selectVideosByUpName(@RequestParam String userId) {
-        return Result.success(vs.selectVideosByUpName(userId));
+    public Result<List<Map<String, Object>>> selectVideosByUpName(@RequestParam String userId,
+                                                                 @RequestParam(required = false, defaultValue = "") String viewerId) {
+        return Result.success(vs.selectVideosByUpName(userId, viewerId));
     }
 
     //显示全部视频
     @GetMapping("/select/all/videos")
-    public Result<List<Map<String, Object>>> selectAllVideo() {
-        return Result.success(vs.selectAllVideo());
+    public Result<List<Map<String, Object>>> selectAllVideo(@RequestParam(required = false, defaultValue = "") String viewerId) {
+        return Result.success(vs.selectAllVideo(viewerId));
     }
 
     //按视频 ID 查询单个视频详情
@@ -138,15 +140,17 @@ public class VideoController {
 
     //模糊搜索
     @GetMapping("/select/like")
-    public Result<List<Map<String, Object>>> searchVideo(@RequestParam String keyword) throws InterruptedException {
+    public Result<List<Map<String, Object>>> searchVideo(@RequestParam String keyword,
+                                                        @RequestParam(required = false, defaultValue = "") String viewerId) throws InterruptedException {
         Thread.sleep(500);
-        return Result.success(vs.searchVideo(keyword));
+        return Result.success(vs.searchVideo(keyword, viewerId));
     }
 
     //查询视频存储路径（用于播放/删除）
     @GetMapping("/select/path")
-    public Result<List<Map<String, Object>>> selectVideoPathById(@RequestParam long id) {
-        return Result.success(vs.selectVideoPathById(id));
+    public Result<List<Map<String, Object>>> selectVideoPathById(@RequestParam long id,
+                                                                @RequestParam(required = false, defaultValue = "") String viewerId) {
+        return Result.success(vs.selectVideoPathById(id, viewerId));
     }
 
     //修改自己的视频标题
@@ -200,7 +204,7 @@ public class VideoController {
     @GetMapping("/select/like/count")
     public Result<Map<String,Object>> selectLikeQuantity(@RequestParam long id,
                                                          @RequestParam(required = false) String userId) {
-        if (vs.selectVideoById(id, "").isEmpty()) return Result.fail("视频不存在或已被删除");
+        if (vs.selectVideoById(id, userId == null ? "" : userId).isEmpty()) return Result.fail("视频不存在或已被删除");
         Map<String, Object> data = new HashMap<>();
         data.put("like_count", vs.selectLikeQuantity(id));
         data.put("liked", userId != null && !userId.isBlank() && vs.isLiked(id, userId));
@@ -280,8 +284,9 @@ public class VideoController {
     }
     //某个收藏夹里的视频
     @GetMapping("/select/like/format/videos")
-    public Result<List<Map<String,Object>>> selectLikeFormatVideos(@RequestParam String pList){
-        return Result.success(vs.selectLikeFormatVideos(pList));
+    public Result<List<Map<String,Object>>> selectLikeFormatVideos(@RequestParam String pList,
+                                                                  @RequestParam(required = false, defaultValue = "") String viewerId){
+        return Result.success(vs.selectLikeFormatVideos(pList, viewerId));
     }
     //清空收藏夹
     @DeleteMapping("/clear/list")
@@ -339,8 +344,9 @@ public class VideoController {
     //看短视频
     @GetMapping("/select/short")
     public Result<List<Map<String,Object>>>selectShortFeed(@RequestParam(defaultValue ="10") int size,
-                                                           @RequestParam(defaultValue = "0") int offset) {
-        return vs.selectShortFeed(size, offset);
+                                                           @RequestParam(defaultValue = "0") int offset,
+                                                           @RequestParam(required = false, defaultValue = "") String viewerId) {
+        return vs.selectShortFeed(size, offset, viewerId);
     }
     //给这条视频下的评论点个赞，顺便显示这条评论的点赞数。
     @PostMapping("/add/comment/like")
@@ -388,8 +394,8 @@ public class VideoController {
      *
      */
     @GetMapping("/select/hot/video")
-    public Result<List<Map<String, Object>>>selectHotVideos(){
-        return vs.selectHotVideos();
+    public Result<List<Map<String, Object>>>selectHotVideos(@RequestParam(required = false, defaultValue = "") String viewerId){
+        return vs.selectHotVideos(viewerId);
     }
 
     /**

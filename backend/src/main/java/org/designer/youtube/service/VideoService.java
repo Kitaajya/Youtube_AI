@@ -105,33 +105,33 @@ public class VideoService {
     public List<Map<String,Object>> selectVideo(String userId, String viewerId){
         return vm.selectVideo(userId, viewerId == null ? "" : viewerId);
     }
-    //按照视频标题查询视频
-    public List<Map<String,Object>> selectVideoByTitle(String title){
-        return vm.selectVideoByTitle(title);
+    //按照视频标题查询视频（viewerId 为自己的 ID，仅自己可见的视频只给本人）
+    public List<Map<String,Object>> selectVideoByTitle(String title, String viewerId){
+        return vm.selectVideoByTitle(title, viewerId == null ? "" : viewerId);
     }
     //查全部视频+UP主信息
     public List<Map<String,Object>> selectVideoAndUpInformation(String viewerId){
-        return vm.selectVideoAndUpInformation(viewerId);
+        return vm.selectVideoAndUpInformation(viewerId == null ? "" : viewerId);
     }
     //根据up主的昵称查询他的所有视频
-    public List<Map<String,Object>> selectVideosByUpName(String userId){
-        return vm.selectVideosByUpName(userId);
+    public List<Map<String,Object>> selectVideosByUpName(String userId, String viewerId){
+        return vm.selectVideosByUpName(userId, viewerId == null ? "" : viewerId);
     }
     //显示全部视频
-    public List<Map<String,Object>> selectAllVideo(){
-        return vm.selectAllVideo();
+    public List<Map<String,Object>> selectAllVideo(String viewerId){
+        return vm.selectAllVideo(viewerId == null ? "" : viewerId);
     }
-    //按视频 ID 查询单个视频详情（viewerId 被这个视频屏蔽时返回空，播放页据此提示不可见）
+    //按视频 ID 查询单个视频详情（viewerId 被这个视频屏蔽、或视频仅自己可见且不是本人时返回空）
     public List<Map<String,Object>> selectVideoById(long id, String viewerId){
         return vm.selectVideoById(id, viewerId == null ? "" : viewerId);
     }
     //模糊搜索
-    public List<Map<String, Object>> searchVideo(String keyword){
-        return vm.searchVideo(keyword);
+    public List<Map<String, Object>> searchVideo(String keyword, String viewerId){
+        return vm.searchVideo(keyword, viewerId == null ? "" : viewerId);
     }
     //查询视频存储路径（用于播放/删除）
-    public List<Map<String,Object>> selectVideoPathById(long id){
-        return vm.selectVideoPathById(id);
+    public List<Map<String,Object>> selectVideoPathById(long id, String viewerId){
+        return vm.selectVideoPathById(id, viewerId == null ? "" : viewerId);
     }
     //修改自己的视频标题
     public Result<Map<String,Object>> editTitle(String newTitle, long id, String userId){
@@ -359,9 +359,9 @@ public class VideoService {
     public List<Map<String,Object>> selectLikeFormats(String owner, String viewer, long videoId){
         return vm.selectLikeFormats(owner, viewer, Math.max(videoId, 0L));
     }
-    //某个收藏夹里的视频
-    public List<Map<String,Object>> selectLikeFormatVideos(String pList){
-        return vm.selectLikeFormatVideos(pList);
+    //某个收藏夹里的视频（收藏里后来被设为仅自己可见的，只给本人看）
+    public List<Map<String,Object>> selectLikeFormatVideos(String pList, String viewerId){
+        return vm.selectLikeFormatVideos(pList, viewerId == null ? "" : viewerId);
     }
     //清空某个文件夹
     public Result<Map<String,Object>> clearLikeList(String pList){
@@ -428,11 +428,11 @@ public class VideoService {
         if(k<0) return Result.fail("出现bug！");
         return Result.success("历史上传成功！",Map.of("success",true));
     }
-    //看短视频
-    public Result<List<Map<String,Object>>> selectShortFeed(int size, int offset){
+    //看短视频（仅自己可见的只给本人）
+    public Result<List<Map<String,Object>>> selectShortFeed(int size, int offset, String viewerId){
         int s = Math.min(Math.max(size, 1), 50);
         int o = Math.max(offset, 0);
-        return Result.success(vm.selectShortFeed(s, o));
+        return Result.success(vm.selectShortFeed(s, o, viewerId == null ? "" : viewerId));
     }
     //给这条视频下的评论点个赞，顺便显示这条评论的点赞数。评论区点赞也要通知。
     public Result<Map<String,Object>> toggleCommentLike(String me, String commentId) {
@@ -854,9 +854,9 @@ public class VideoService {
     /**
      * 获取全站视频热榜 热度算法：播放量 * 0.3 + 点赞量 * 0.7 (通过联表统计点赞数)
      * **/
-    public Result<List<Map<String,Object>>> selectHotVideos(){
+    public Result<List<Map<String,Object>>> selectHotVideos(String viewerId){
         try {
-            return Result.success(vm.selectHotVideos());
+            return Result.success(vm.selectHotVideos(viewerId == null ? "" : viewerId));
         }catch (Exception e){
             log.error("获取视频出现异常！{}",e.getMessage());
             return Result.fail("热榜视频获取失败！");

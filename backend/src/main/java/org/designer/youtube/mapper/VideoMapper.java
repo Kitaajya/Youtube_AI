@@ -71,6 +71,7 @@ public interface VideoMapper {
            (SELECT COUNT(*) FROM video_like vl WHERE vl.video_id = v.id) AS like_count
     FROM video v
     WHERE v.user_id=#{userId}
+      AND (v.is_public = 1 OR v.user_id = #{viewerId})
     <if test="viewerId != null and viewerId != ''">
         AND NOT EXISTS (
             SELECT 1 FROM video_shield vs
@@ -85,19 +86,24 @@ public interface VideoMapper {
                                          @Param("viewerId") String viewerId);
     //按照视频标题查询视频
     @Select("""
+    <script>
     SELECT * FROM video WHERE title=#{title}
+      AND (is_public = 1 OR user_id = #{viewerId})
+    </script>
     """)
-    List<Map<String,Object>> selectVideoByTitle(@Param("title") String title);
+    List<Map<String,Object>> selectVideoByTitle(@Param("title") String title,
+                                                 @Param("viewerId") String viewerId);
     // 查全部视频+UP主信息（包含了屏蔽过滤）
     // 视频级屏蔽：只藏"被这个视频屏蔽"的那条，不再因为屏蔽一个人就藏掉他的全部视频
     @Select("""
             <script>
-            SELECT v.id, v.user_id, v.title, v.video_path, v.create_time, v.view_count,
+            SELECT v.id, v.user_id, v.title, v.video_path, v.create_time, v.view_count, v.is_public,
                    (SELECT COUNT(*) FROM video_like vl WHERE vl.video_id = v.id) AS like_count,
                    u.nickname AS uploader, u.avatar AS uploader_avatar
             FROM video v
             LEFT JOIN user_information u ON v.user_id = u.user_id
             <where>
+                AND (v.is_public = 1 OR v.user_id = #{viewerId})
                 <if test="viewerId != null and viewerId != ''">
                     AND NOT EXISTS (
                         SELECT 1 FROM video_shield vs
@@ -109,16 +115,23 @@ public interface VideoMapper {
             </script>
             """)
     List<Map<String,Object>> selectVideoAndUpInformation(@Param("viewerId") String viewerId);
-    //显示全部视频
+    //显示全部视频（仅自己可见的只给本人）
     @Select("""
+    <script>
     SELECT * FROM video
+    WHERE (is_public = 1 OR user_id = #{viewerId})
+    </script>
     """)
-    List<Map<String,Object>> selectAllVideo();
+    List<Map<String,Object>> selectAllVideo(@Param("viewerId") String viewerId);
     //根据up主的昵称查询他的所有视频
     @Select("""
+    <script>
     SELECT * FROM video WHERE user_id=#{userId}
+      AND (is_public = 1 OR user_id = #{viewerId})
+    </script>
     """)
-    List<Map<String,Object>> selectVideosByUpName(@Param("userId") String userId);
+    List<Map<String,Object>> selectVideosByUpName(@Param("userId") String userId,
+                                                  @Param("viewerId") String viewerId);
     /**接下来实现一下功能：
      * selectVideoById	        按视频 ID 查询单个视频详情
      * searchVideo	            按标题模糊搜索视频（LIKE ?）
@@ -138,12 +151,13 @@ public interface VideoMapper {
    // List<Map<String,Object>> selectVideoById(@Param("id")long id);
     @Select("""
     <script>
-    SELECT v.id, v.user_id, v.title, v.video_path, v.cover_path, v.create_time, v.view_count, v.is_vip_only,
+    SELECT v.id, v.user_id, v.title, v.video_path, v.cover_path, v.create_time, v.view_count, v.is_vip_only, v.is_public,
            (SELECT COUNT(*) FROM video_like vl WHERE vl.video_id = v.id) AS like_count,
            u.nickname AS uploader, u.avatar AS uploader_avatar
     FROM video v
     LEFT JOIN user_information u ON v.user_id = u.user_id
     WHERE v.id=#{id}
+      AND (v.is_public = 1 OR v.user_id = #{viewerId})
     <if test="viewerId != null and viewerId != ''">
         AND NOT EXISTS (
             SELECT 1 FROM video_shield vs
@@ -156,21 +170,29 @@ public interface VideoMapper {
     List<Map<String,Object>> selectVideoById(@Param("id") long id, @Param("viewerId") String viewerId);
     //模糊搜索
     @Select("""
-    SELECT v.id, v.user_id, v.title, v.video_path, v.create_time, v.view_count,
+    <script>
+    SELECT v.id, v.user_id, v.title, v.video_path, v.create_time, v.view_count, v.is_public,
            (SELECT COUNT(*) FROM video_like vl WHERE vl.video_id = v.id) AS like_count,
            u.nickname AS uploader, u.avatar AS uploader_avatar
     FROM video v
     LEFT JOIN user_information u ON v.user_id = u.user_id
     WHERE v.title LIKE CONCAT('%', #{keyword}, '%')
+      AND (v.is_public = 1 OR v.user_id = #{viewerId})
     ORDER BY v.create_time DESC
+    </script>
     """)
-    List<Map<String, Object>> searchVideo(@Param("keyword") String keyword);
+    List<Map<String, Object>> searchVideo(@Param("keyword") String keyword,
+                                          @Param("viewerId") String viewerId);
 
     //查询视频存储路径（用于播放/删除）
     @Select("""
+    <script>
     SELECT video_path FROM video WHERE id=#{id}
+      AND (is_public = 1 OR user_id = #{viewerId})
+    </script>
     """)
-    List<Map<String,Object>> selectVideoPathById(@Param("id") long id);
+    List<Map<String,Object>> selectVideoPathById(@Param("id") long id,
+                                                 @Param("viewerId") String viewerId);
 
     //修改自己的视频标题
     @Update("""
@@ -456,14 +478,18 @@ public interface VideoMapper {
 
     //某个收藏夹里的视频（收藏夹详情页用）
     @Select("""
+    <script>
     SELECT v.id, v.user_id, v.title, v.video_path, v.view_count,
            DATE_FORMAT(pv.create_time, '%Y-%m-%d %H:%i:%S') AS fav_time
     FROM playlist_video pv
     JOIN video v ON v.id = pv.video_id
     WHERE pv.playlist_id = #{pList}
+      AND (v.is_public = 1 OR v.user_id = #{viewerId})
     ORDER BY pv.create_time DESC
+    </script>
     """)
-    List<Map<String,Object>> selectLikeFormatVideos(@Param("pList") String pList);
+    List<Map<String,Object>> selectLikeFormatVideos(@Param("pList") String pList,
+                                                    @Param("viewerId") String viewerId);
     //清空某个文件夹
     @Delete("""
     DELETE FROM playlist WHERE playlist_id=#{pList}
@@ -568,6 +594,7 @@ public interface VideoMapper {
     LEFT JOIN video v            ON h.video_id = v.id
     LEFT JOIN user_information u ON v.user_id  = u.user_id
     WHERE h.user_id = #{userId}
+      AND (v.is_public = 1 OR v.user_id = #{userId})
     ORDER BY h.watch_time DESC
     LIMIT 200
     """)
@@ -600,8 +627,9 @@ public interface VideoMapper {
      */
     //看短视频
     @Select("""
+    <script>
     SELECT v.id, v.user_id, v.title, v.video_path, v.cover_path,
-           v.view_count, v.duration_sec, v.create_time,
+           v.view_count, v.duration_sec, v.create_time, v.is_public,
            (SELECT COUNT(*) FROM video_like vl WHERE vl.video_id = v.id) AS like_count,
            (SELECT COUNT(*) FROM video_comment vc WHERE vc.video_id = v.id) AS comment_count,
            u.nickname AS uploader, u.avatar AS uploader_avatar,
@@ -609,13 +637,15 @@ public interface VideoMapper {
     FROM video v
     LEFT JOIN user_information u ON v.user_id = u.user_id
     WHERE v.is_short = 1
+      AND (v.is_public = 1 OR v.user_id = #{viewerId})
     ORDER BY (v.view_count * 0.3 +
               (SELECT COUNT(*) FROM video_like vl WHERE vl.video_id = v.id) * 0.7) DESC,
              v.create_time DESC
     LIMIT #{size} OFFSET #{offset}
-
+    </script>
     """)
-    List<Map<String,Object>> selectShortFeed(@Param("size") int size, @Param("offset") int offset);
+    List<Map<String,Object>> selectShortFeed(@Param("size") int size, @Param("offset") int offset,
+                                             @Param("viewerId") String viewerId);
     /**
      * @since  2026/10/19/14:15
      * @功能: 评论区点赞，在视频 id为id的情况下点赞此评论
@@ -775,10 +805,11 @@ public interface VideoMapper {
             "LEFT JOIN user_information u ON v.user_id = u.user_id " +
             "LEFT JOIN video_like vl ON v.id = vl.video_id " +
             "WHERE v.is_short = 0 " +              // 过滤掉短视频，只在主页显示长视频
+            "AND (v.is_public = 1 OR v.user_id = #{viewerId}) " + // 仅自己可见的只给本人
             "GROUP BY v.id " +
             "ORDER BY (v.view_count * 0.3 + COUNT(vl.user_id) * 0.7) DESC " +
             "LIMIT 20")                            // 取前20名
-    List<Map<String,Object>> selectHotVideos();
+    List<Map<String,Object>> selectHotVideos(@Param("viewerId") String viewerId);
 
     /**
      * 我的某个视频屏蔽某些人（视频级屏蔽）：

@@ -298,7 +298,7 @@
     let path = String(YT.pick(video, 'video_path'));
     if (!path) {
         try {
-            const r = await YT.api.get('/api/video/select/path', { id });
+            const r = await YT.api.get('/api/video/select/path', { id, viewerId: currentUserId });
             path = String((r.data || [])[0]?.video_path || (r.data || [])[0]?.videoPath || '');
         } catch (e) { }
     }
@@ -322,7 +322,7 @@
 
     // ---------- 侧栏推荐 ----------
     try {
-        const r = await YT.api.get('/api/video/select/videos/upinfor');
+        const r = await YT.api.get('/api/video/select/videos/upinfor', { viewerId: currentUserId });
         const list = (r.data || []).filter(v => String(YT.pick(v, 'id')) !== String(id)).slice(0, 12);
         $('#side').innerHTML = list.map(v => `
             <div class="card" onclick="location.href='watch.html?id=${encodeURIComponent(YT.pick(v, 'id'))}'">

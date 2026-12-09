@@ -217,7 +217,7 @@
         const detail = $('#pl-detail');
         detail.innerHTML = `<div class="ch-col-title">${YT.esc(card.dataset.name)}</div><div class="empty" style="padding:20px;">加载中…</div>`;
         try {
-            const r = await YT.api.get('/api/video/select/like/format/videos', { pList: card.dataset.pid });
+            const r = await YT.api.get('/api/video/select/like/format/videos', { pList: card.dataset.pid, viewerId: me ? me.userId : '' });
             const vids = r.data || [];
             detail.innerHTML = `<div class="ch-col-title">${YT.esc(card.dataset.name)} · ${vids.length}</div>` + (vids.length
                 ? `<div class="ch-grid">` + vids.map(v => {

@@ -141,7 +141,7 @@
         grid.style.display = 'grid';
         grid.innerHTML = '<div class="empty">加载短视频中…</div>';
         try {
-            const res = await YT.api.get('/api/video/select/short', { size: 30, offset: 0 });
+            const res = await YT.api.get('/api/video/select/short', { size: 30, offset: 0, viewerId: u ? u.userId : '' });
             const list = Array.isArray(res.data) ? res.data : [];
             if (!list.length) {
                 grid.innerHTML = '';
@@ -185,7 +185,7 @@
         grid.innerHTML = '<div class="empty">加载热榜中…</div>';
         try {
             // 🟢 调用你刚刚写好的后端接口
-            const res = await YT.api.get('/api/video/select/hot/video');
+            const res = await YT.api.get('/api/video/select/hot/video', { viewerId: u ? u.userId : '' });
             const list = Array.isArray(res.data) ? res.data : [];
 
             if (!list.length) {
@@ -270,7 +270,7 @@
     // Shorts 横排货架：搜索时优先展示标题命中的短视频，没命中就用最新短视频
     async function loadShortsShelf(kw) {
         try {
-            const res = await YT.api.get('/api/video/select/short', { size: 30, offset: 0 });
+            const res = await YT.api.get('/api/video/select/short', { size: 30, offset: 0, viewerId: u ? u.userId : '' });
             const all = Array.isArray(res.data) ? res.data : [];
             const matched = kw ? all.filter(v => String(YT.pick(v, 'title', '')).includes(kw)) : all;
             const list = (matched.length ? matched : all).slice(0, 8);
@@ -412,7 +412,7 @@
         try {
             let res;
             if (kw) {
-                res = await YT.api.get('/api/video/select/like', { keyword: kw });
+                res = await YT.api.get('/api/video/select/like', { keyword: kw, viewerId: u ? u.userId : '' });
             } else {
                 res = await YT.api.get('/api/video/select/videos/upinfor', {
                     viewerId: u ? u.userId : ''

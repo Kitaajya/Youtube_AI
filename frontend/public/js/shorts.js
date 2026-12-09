@@ -46,7 +46,7 @@
         loadTip.style.display = 'flex';
         loadTip.textContent = done ? '' : '加载中…';
         try {
-            const r = await YT.api.get('/api/video/select/short', { size: PAGE, offset });
+            const r = await YT.api.get('/api/video/select/short', { size: PAGE, offset, viewerId: me ? me.userId : '' });
             if (!r.success) throw new Error(r.message || '接口返回失败');
             const rows = r.data || [];
             if (rows.length < PAGE) done = true;
