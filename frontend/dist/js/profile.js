@@ -24,12 +24,6 @@
     $('#ch-id').textContent = '@' + userId;
     $('#ch-av').textContent = String(name || userId).slice(0, 1).toUpperCase();
     document.title = (name || '频道') + ' - YouTube';
-    if (isMine) $('#ch-upload').style.display = '';
-    // 自己的频道才给「账号与小号」入口（同手机号下的大号 / 小号管理）
-    if (isMine) {
-        const accBtn = $('#ch-accounts');
-        if (accBtn) accBtn.style.display = '';
-    }
     // 如果不是自己，显示私信按钮
     if (!isMine) {
         const pmBtn = $('#ch-pm');
@@ -344,89 +338,6 @@
     // 页面加载时以后端为准读一次头像（自己的：换浏览器/清缓存后依然显示；
     // 别人的：直接显示对方头像，而不只是首字母）
     loadAvatar();
-    // --------------------------------
-
-    // ---------- 修改昵称模块（仅"我的频道"） ----------
-    // 位置同头像模块：必须在视频加载之前。视频加载在没有视频时会提前 return
-    // （空频道常见于刚注册的小号），放在其后会导致小号绑定不上改名按钮。
-    // 后端：
-    //   GET  /api/user/check/nickname?nickname=&userId=    违禁词预检（接口不可用时降级跳过）
-    //   POST /api/user/edit/nickname?newNickname=&userId=  真正改库
-    // 注意：新昵称和旧昵称相同就不提交——MySQL 把字段更新成相同值影响行数为 0，
-    //       后端 editNickname 会误判成"修改失败"。
-    const renameBtn   = $('#ch-rename');
-    const renameModal = $('#rename-modal');
-    const renameInput = $('#rename-input');
-    const renameSave  = $('#rename-save');
-    const renameTip   = $('#rename-tip');
-    const nickIsOk = r => !!r && r.code === 200 && r.success !== false;
-
-    function closeRename() {
-        renameModal.style.display = 'none';
-        renameTip.style.display = 'none';
-    }
-    function openRename() {
-        renameInput.value = String(me.nickname || '');
-        renameTip.style.display = 'none';
-        renameModal.style.display = 'flex';
-        renameInput.focus();
-        renameInput.select();
-    }
-
-    if (isMine) {
-        renameBtn.style.display = '';
-        renameBtn.addEventListener('click', openRename);
-        $('#rename-cancel').addEventListener('click', closeRename);
-        renameModal.addEventListener('click', e => { if (e.target === renameModal) closeRename(); });
-        document.addEventListener('keydown', e => {
-            if (e.key === 'Escape' && renameModal.style.display !== 'none') closeRename();
-        });
-
-        renameSave.addEventListener('click', async () => {
-            const nn = renameInput.value.trim();
-            if (!nn) return YT.toast('昵称不能为空');
-            if (nn.length > 20) return YT.toast('昵称最多 20 个字符');
-            if (nn === String(me.nickname || '')) return YT.toast('昵称没有变化');
-
-            renameTip.style.display = 'none';
-            renameSave.disabled = true;
-            try {
-                // 违禁词预检：老后端没这个接口时降级跳过，别挡住改名
-                try {
-                    const chk = await YT.api.get('/api/user/check/nickname', { nickname: nn, userId: me.userId });
-                    if (chk && typeof chk.code !== 'undefined' && !nickIsOk(chk)) {
-                        renameTip.textContent = chk.message || '昵称包含违禁词，换一个试试';
-                        renameTip.style.display = '';
-                        return;
-                    }
-                } catch (e) {
-                    console.warn('[profile] 昵称预检接口不可用，已跳过', e);
-                }
-
-                const r = await YT.api.post('/api/user/edit/nickname', {
-                    newNickname: nn,
-                    userId: me.userId,
-                });
-                if (nickIsOk(r)) {
-                    // 昵称缓存在 localStorage，顶栏 / 私信 / 上传都从这里读，必须同步更新
-                    try { localStorage.setItem('nickname', nn); } catch (e) { /* 隐私模式忽略 */ }
-                    YT.toast(r.message || '昵称修改成功');
-                    closeRename();
-                    // 顶栏是 DOMContentLoaded 时渲染的，刷新页面后才能同步显示新昵称。
-                    // 这里刻意回到不带 name 参数的频道页：从首页点自己卡片进来时 URL 会带
-                    // name=旧昵称，直接 reload 会让页面优先读 URL 参数、继续显示旧名字。
-                    setTimeout(() => { location.href = 'profile.html'; }, 500);
-                } else {
-                    renameTip.textContent = (r && (r.message || r.error)) || '修改失败';
-                    renameTip.style.display = '';
-                }
-            } catch (e) {
-                YT.toast('修改失败：' + (e.message || '网络错误'));
-            } finally {
-                renameSave.disabled = false;
-            }
-        });
-    }
     // --------------------------------
 
     // ---------- 视频 ----------
