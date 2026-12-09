@@ -24,7 +24,7 @@
     }
     function getUserId() {
         // 登录用户用真实 userId，游客用 sessionStorage 里的临时 ID（刷新不丢）
-        const u = (window.YT && YT.user && YT.user()) || null;
+        const u = (typeof YT !== 'undefined' && YT.user && YT.user()) || null;
         if (u && u.userId) return u.userId;
         let g = sessionStorage.getItem(GUEST_KEY);
         if (!g) { g = 'guest_' + randId(8); sessionStorage.setItem(GUEST_KEY, g); }
@@ -96,7 +96,7 @@
 
         let loaded = false;
         let sending = false;
-        const drag = (window.YT && YT.makeDraggable)
+        const drag = (typeof YT !== 'undefined' && YT.makeDraggable)
             ? YT.makeDraggable(fab, { storageKey: 'yt_cs_fab_pos', panel }) : null;
 
         function addMsg(role, contentHtml, isHtml) {

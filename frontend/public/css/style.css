@@ -890,7 +890,8 @@ html.has-sb[data-sb="mini"] body { padding-left: 72px; }
 }
 
 /* 悬浮球可拖拽：拖动时去掉 hover 缩放，避免位置抖动 */
-.draggable-fab { touch-action: none; user-select: none; }
+.draggable-fab { touch-action: none; user-select: none; cursor: grab; }
+.draggable-fab img { -webkit-user-drag: none; user-drag: none; pointer-events: none; }
 #ai-toggle-btn.dragging, .cs-fab.dragging {
     transform: none !important;
     transition: none !important;

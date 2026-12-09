@@ -781,7 +781,7 @@ const YT = (() => {
         if (!document.getElementById('yt-cs-js')) {
             const s = document.createElement('script');
             s.id = 'yt-cs-js';
-            s.src = 'js/customer-service.js?v=3';
+            s.src = 'js/customer-service.js?v=4';
             document.body.appendChild(s);
         }
     })();
@@ -1201,6 +1201,13 @@ const YT = (() => {
         const GAP = 12;
         el.classList.add('draggable-fab');
         el.style.touchAction = 'none';
+        // 球里的 img 默认可原生拖拽，会抢走 pointermove，必须关掉
+        el.querySelectorAll('img').forEach(img => {
+            img.draggable = false;
+            img.style.pointerEvents = 'none';
+        });
+        // 兜底：禁止浏览器原生拖拽接管指针，否则 pointercancel 会中断拖动
+        el.addEventListener('dragstart', e => e.preventDefault());
 
         const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
         function saved() {
@@ -1238,15 +1245,8 @@ const YT = (() => {
         window.addEventListener('resize', () => initPosition());
 
         let dragging = false, moved = false, pid = null, offX = 0, offY = 0, justDragged = false;
-        el.addEventListener('pointerdown', e => {
-            if (e.button !== undefined && e.button !== 0) return;
-            const r = el.getBoundingClientRect();
-            dragging = true; moved = false; pid = e.pointerId;
-            offX = e.clientX - r.left; offY = e.clientY - r.top;
-            el.classList.add('dragging');
-            try { el.setPointerCapture(e.pointerId); } catch (err) { }
-        });
-        el.addEventListener('pointermove', e => {
+        // 监听挂在 window 上，指针移出圆球后仍能继续拖动
+        function onMove(e) {
             if (!dragging || e.pointerId !== pid) return;
             const r = el.getBoundingClientRect();
             const x = clamp(e.clientX - offX, 0, Math.max(0, window.innerWidth - r.width));
@@ -1254,20 +1254,30 @@ const YT = (() => {
             if (Math.abs(x - r.left) > 2 || Math.abs(y - r.top) > 2) moved = true;
             apply(x, y);
             positionPanel();
-        });
+        }
         function end(e) {
             if (!dragging || (e && e.pointerId !== pid)) return;
             dragging = false;
             el.classList.remove('dragging');
-            try { el.releasePointerCapture(pid); } catch (err) { }
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', end);
+            window.removeEventListener('pointercancel', end);
             if (moved) {
                 justDragged = true;
                 const r = el.getBoundingClientRect();
                 try { localStorage.setItem(key, JSON.stringify({ x: r.left, y: r.top })); } catch (err) { }
             }
         }
-        el.addEventListener('pointerup', end);
-        el.addEventListener('pointercancel', end);
+        el.addEventListener('pointerdown', e => {
+            if (e.button !== undefined && e.button !== 0) return;
+            const r = el.getBoundingClientRect();
+            dragging = true; moved = false; pid = e.pointerId;
+            offX = e.clientX - r.left; offY = e.clientY - r.top;
+            el.classList.add('dragging');
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', end);
+            window.addEventListener('pointercancel', end);
+        });
         // 拖动结束浏览器会补发 click，这里吞掉，避免误开关面板
         el.addEventListener('click', e => {
             if (!justDragged) return;
