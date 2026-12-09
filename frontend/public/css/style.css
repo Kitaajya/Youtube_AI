@@ -83,11 +83,11 @@ button { font-family: inherit; cursor: pointer; }
 /* 单条历史删除：悬停 0.5 秒后在右上角露出 SVG 垃圾桶 */
 .ss-chip-wrap { position: relative; display: inline-flex; max-width: 100%; }
 .ss-history-del {
-    position: absolute; top: -6px; right: -6px; z-index: 1;
-    width: 20px; height: 20px; padding: 3px;
+    position: absolute; top: -3px; right: -3px; z-index: 1;
+    width: 14px; height: 14px; padding: 1px;
     display: inline-flex; align-items: center; justify-content: center;
-    border: 1px solid var(--border); border-radius: 50%;
-    background: var(--surface); color: var(--text-secondary);
+    border: 1px solid transparent; border-radius: 50%;
+    background: var(--surface); color: var(--text-tertiary);
     opacity: 0; visibility: hidden; transform: scale(.8);
     transition: opacity .15s, transform .15s, visibility 0s linear .15s;
 }

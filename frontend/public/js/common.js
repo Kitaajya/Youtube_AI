@@ -788,7 +788,7 @@ const YT = (() => {
 
     // ---------- 搜索下拉：搜索历史 + 8 条热度词条 ----------
     const SEARCH_HISTORY_KEY = 'yt_search_history';
-    const TRASH_IC = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></svg>';
+    const TRASH_IC = '<svg viewBox="0 0 24 24" width="9" height="9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></svg>';
     const HOT_FALLBACK = [
         '什么是Java', 'AI总结去哪了', 'Spring Boot教程', '减肥食谱推荐',
         'C++和Rust的区别', '考研英语攻略', '穿搭技巧', '搞笑视频合集'
