@@ -870,11 +870,13 @@ const YT = (() => {
                 <svg viewBox="0 0 90 20" height="20"><path d="M27.97 3.12A3.51 3.51 0 0 0 25.5.64C23.27.07 14.6.07 14.6.07S5.93.07 3.7.64A3.51 3.51 0 0 0 1.23 3.12C.66 5.35.66 10 .66 10s0 4.65.57 6.88a3.51 3.51 0 0 0 2.47 2.48c2.23.57 10.9.57 10.9.57s8.67 0 10.9-.57a3.51 3.51 0 0 0 2.47-2.48c.57-2.23.57-6.88.57-6.88s0-4.65-.57-6.88z" fill="#FF0000"/><path d="M11.73 14.29L19.06 10l-7.33-4.29z" fill="#fff"/></svg>
                 <span>YouTube</span><sup class="logo-cc">CN</sup>
             </a>
-            <form class="search" id="yt-search">
-                <input id="yt-search-input" placeholder="搜索" value="${esc(q)}" autocomplete="off">
-                <button type="submit" title="搜索">${IC.search}</button>
+            <div class="search-wrap">
+                <form class="search" id="yt-search">
+                    <input id="yt-search-input" placeholder="搜索" value="${esc(q)}" autocomplete="off">
+                    <button type="submit" title="搜索">${IC.search}</button>
+                </form>
                 <div class="search-suggest" id="yt-search-suggest" style="display:none;"></div>
-            </form>
+            </div>
             <button class="icon-btn" id="yt-mic" type="button" title="语音搜索">${IC.mic}</button>
             <div class="hd-right">
                 ${typeof YT_THEME !== 'undefined' ? YT_THEME.toggleHtml() : ''}
@@ -965,7 +967,9 @@ const YT = (() => {
             suggest.style.display = 'block';
             ensureHot();
         });
-        document.addEventListener('mousedown', e => { if (!searchForm.contains(e.target)) hideSuggest(); });
+        document.addEventListener('mousedown', e => {
+            if (!searchForm.contains(e.target) && !suggest.contains(e.target)) hideSuggest();
+        });
         document.addEventListener('keydown', e => { if (e.key === 'Escape') hideSuggest(); });
         suggest.addEventListener('click', e => {
             const del = e.target.closest('.ss-history-del');

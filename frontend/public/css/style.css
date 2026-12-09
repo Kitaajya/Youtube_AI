@@ -35,11 +35,15 @@ button { font-family: inherit; cursor: pointer; }
     font-size: 10px; color: var(--text-secondary); font-weight: 400;
     margin-left: 2px; align-self: flex-start; margin-top: 6px;
 }
-.hd .search {
+.hd .search-wrap {
     position: relative;
     flex: 1; max-width: 560px;
     display: flex; align-items: center;
     margin: 0 auto;
+}
+.hd .search {
+    width: 100%;
+    display: flex; align-items: center;
 }
 .hd .search input {
     flex: 1; height: 40px;
@@ -86,17 +90,17 @@ button { font-family: inherit; cursor: pointer; }
     position: absolute; top: -3px; right: -3px; z-index: 1;
     width: 14px; height: 14px; padding: 1px;
     display: inline-flex; align-items: center; justify-content: center;
-    border: 1px solid transparent; border-radius: 50%;
-    background: var(--surface); color: var(--text-tertiary);
+    border: 0; background: transparent; color: var(--text-tertiary);
     opacity: 0; visibility: hidden; transform: scale(.8);
     transition: opacity .15s, transform .15s, visibility 0s linear .15s;
 }
+.ss-history-del::before { content: ''; position: absolute; inset: -5px; }
 .ss-chip-wrap:hover .ss-history-del,
 .ss-history-del:focus-visible {
     opacity: 1; visibility: visible; transform: scale(1);
     transition: opacity .15s linear .5s, transform .15s linear .5s, visibility 0s linear .5s;
 }
-.ss-history-del:hover { color: #f03; border-color: #f03; }
+.ss-history-del:hover { color: #f03; }
 .ss-empty { font-size: 13px; color: var(--text-tertiary); padding: 4px 0; }
 .ss-hot-title { font-size: 16px; font-weight: 600; margin: 20px 0 10px; }
 .ss-hot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
