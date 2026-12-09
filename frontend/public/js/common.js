@@ -786,6 +786,65 @@ const YT = (() => {
         }
     })();
 
+    // ---------- 搜索下拉：搜索历史 + 8 条热度词条 ----------
+    const SEARCH_HISTORY_KEY = 'yt_search_history';
+    const HOT_FALLBACK = [
+        '什么是Java', 'AI总结去哪了', 'Spring Boot教程', '减肥食谱推荐',
+        'C++和Rust的区别', '考研英语攻略', '穿搭技巧', '搞笑视频合集'
+    ];
+    let hotTermsCache = null, hotTermsAt = 0;
+
+    function getSearchHistory() {
+        try {
+            const a = JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY) || '[]');
+            return Array.isArray(a) ? a.filter(x => typeof x === 'string' && x.trim()) : [];
+        } catch (e) { return []; }
+    }
+    function addSearchHistory(kw) {
+        if (!kw) return;
+        try {
+            const h = getSearchHistory().filter(x => x !== kw);
+            h.unshift(kw);
+            localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(h.slice(0, 12)));
+        } catch (e) { /* 隐私模式下 localStorage 可能不可写 */ }
+    }
+    function shortHotTerm(title) {
+        let t = String(title || '').trim().split(/[|｜，,。！!？?：:；;]/)[0].trim();
+        if (t.length > 16) t = t.slice(0, 15) + '…';
+        return t;
+    }
+    // 从热榜视频里按播放量加权随机抽 8 个词条，再按热度排序展示
+    function pickHotTerms(list) {
+        const seen = new Set(), pool = [];
+        (Array.isArray(list) ? list : []).forEach(v => {
+            const term = shortHotTerm(pick(v, 'title'));
+            if (!term || seen.has(term)) return;
+            seen.add(term);
+            const ts = Number(pick(v, 'create_time'));
+            pool.push({
+                term,
+                views: Math.max(0, Number(pick(v, 'view_count', 'viewCount')) || 0),
+                fresh: ts ? Date.now() - (ts > 1e12 ? ts : ts * 1000) < 7 * 86400000 : false
+            });
+        });
+        pool.sort((a, b) => b.views - a.views);
+        const top = pool.slice(0, Math.min(24, pool.length));
+        const out = [];
+        while (out.length < 8 && top.length) {
+            const weights = top.map(v => Math.log(v.views + 2));
+            let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+            let i = 0;
+            for (; i < weights.length; i++) { r -= weights[i]; if (r <= 0) break; }
+            out.push(top.splice(Math.min(i, top.length - 1), 1)[0]);
+        }
+        HOT_FALLBACK.forEach(term => {
+            if (out.length >= 8 || out.some(v => v.term === term)) return;
+            out.push({ term, views: 0, fresh: false });
+        });
+        out.sort((a, b) => b.views - a.views);
+        return out.slice(0, 8);
+    }
+
     // ---------- 顶栏渲染 ----------
     function renderHeader() {
         const box = document.getElementById('app-header');
@@ -805,8 +864,9 @@ const YT = (() => {
                 <span>YouTube</span><sup class="logo-cc">CN</sup>
             </a>
             <form class="search" id="yt-search">
-                <input id="yt-search-input" placeholder="搜索" value="${esc(q)}">
+                <input id="yt-search-input" placeholder="搜索" value="${esc(q)}" autocomplete="off">
                 <button type="submit" title="搜索">${IC.search}</button>
+                <div class="search-suggest" id="yt-search-suggest" style="display:none;"></div>
             </form>
             <button class="icon-btn" id="yt-mic" type="button" title="语音搜索">${IC.mic}</button>
             <div class="hd-right">
@@ -840,10 +900,74 @@ const YT = (() => {
             </div>
         </header>`;
 
-        document.getElementById('yt-search').addEventListener('submit', e => {
-            e.preventDefault();
-            const kw = document.getElementById('yt-search-input').value.trim();
+        const searchForm = document.getElementById('yt-search');
+        const searchInput = document.getElementById('yt-search-input');
+        const suggest = document.getElementById('yt-search-suggest');
+
+        function hideSuggest() { suggest.style.display = 'none'; }
+        function submitSearch(kw) {
+            kw = String(kw || '').trim();
+            addSearchHistory(kw);
+            hideSuggest();
             location.href = kw ? 'index.html?q=' + encodeURIComponent(kw) : 'index.html';
+        }
+        function renderHistory() {
+            const h = getSearchHistory();
+            const head = `<div class="ss-head"><span class="ss-title">搜索历史</span>`
+                + (h.length ? '<button class="ss-clear" type="button">清空</button>' : '') + '</div>';
+            const chips = h.length
+                ? `<div class="ss-chips">${h.map(x =>
+                    `<button class="ss-chip" type="button" data-history="${esc(x)}">${esc(x)}</button>`).join('')}</div>`
+                : '<div class="ss-empty">还没有搜索记录</div>';
+            suggest.innerHTML = head + chips + '<div class="ss-hot-title">全站热搜</div><div class="ss-hot-grid"></div>';
+        }
+        function renderHot(items) {
+            const grid = suggest.querySelector('.ss-hot-grid');
+            if (!grid) return;
+            grid.innerHTML = items.map((v, i) => {
+                const badge = i < 2 ? '<span class="ss-badge hot">热</span>'
+                    : (v.fresh ? '<span class="ss-badge new">新</span>' : '');
+                return `<div class="ss-hot-item" data-kw="${esc(v.term)}">
+                    <span class="ss-rank">${i + 1}</span>
+                    <span class="ss-hot-text">${esc(v.term)}</span>${badge}
+                </div>`;
+            }).join('');
+        }
+        async function ensureHot() {
+            if (hotTermsCache && Date.now() - hotTermsAt < 5 * 60 * 1000) {
+                renderHot(hotTermsCache);
+                return;
+            }
+            try {
+                const res = await api.get('/api/video/select/hot/video');
+                const terms = pickHotTerms(res.data);
+                if (terms.length) { hotTermsCache = terms; hotTermsAt = Date.now(); }
+            } catch (e) { /* 接口不可用时沿用兜底词条 */ }
+            renderHot(hotTermsCache || pickHotTerms([]));
+        }
+        searchForm.addEventListener('submit', e => {
+            e.preventDefault();
+            submitSearch(searchInput.value);
+        });
+        searchInput.addEventListener('focus', () => {
+            renderHistory();
+            renderHot(hotTermsCache || pickHotTerms([]));   // 先渲染兜底，避免等接口时空白
+            suggest.style.display = 'block';
+            ensureHot();
+        });
+        document.addEventListener('mousedown', e => { if (!searchForm.contains(e.target)) hideSuggest(); });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') hideSuggest(); });
+        suggest.addEventListener('click', e => {
+            if (e.target.closest('.ss-clear')) {
+                try { localStorage.removeItem(SEARCH_HISTORY_KEY); } catch (err) { }
+                renderHistory();
+                renderHot(hotTermsCache || pickHotTerms([]));
+                return;
+            }
+            const history = e.target.closest('[data-history]');
+            const hot = e.target.closest('[data-kw]');
+            const kw = history ? history.dataset.history : (hot ? hot.dataset.kw : '');
+            if (kw) submitSearch(kw);
         });
         renderSidebar(u);
         const mic = document.getElementById('yt-mic');
@@ -890,9 +1014,8 @@ const YT = (() => {
                     mic.classList.remove('listening');
                     // 识别结束后，如果有结果就提交搜索
                     if (inputEl.value && inputEl.value.trim()) {
-                        // 自动跳转到搜索结果页面（与已有搜索一致）
-                        const kw = inputEl.value.trim();
-                        location.href = kw ? 'index.html?q=' + encodeURIComponent(kw) : 'index.html';
+                        // 自动跳转到搜索结果页面（与已有搜索一致，并记录历史）
+                        submitSearch(inputEl.value.trim());
                     } else {
                         YT.toast('未识别到有效文本');
                     }

@@ -36,6 +36,7 @@ button { font-family: inherit; cursor: pointer; }
     margin-left: 2px; align-self: flex-start; margin-top: 6px;
 }
 .hd .search {
+    position: relative;
     flex: 1; max-width: 560px;
     display: flex; align-items: center;
     margin: 0 auto;
@@ -56,6 +57,51 @@ button { font-family: inherit; cursor: pointer; }
     display: inline-flex; align-items: center; justify-content: center;
 }
 .hd .search button:hover { background: var(--search-btn-hover); }
+
+/* 搜索框下拉：历史记录 + 全站热搜 */
+.search-suggest {
+    position: absolute; top: 48px; left: 0; right: 0; z-index: 130;
+    max-height: calc(100vh - 70px); overflow-y: auto;
+    padding: 16px; border: 1px solid var(--border); border-radius: 12px;
+    background: var(--surface); color: var(--text-primary);
+    box-shadow: 0 8px 30px rgba(0,0,0,.35);
+}
+.ss-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.ss-title { font-size: 16px; font-weight: 600; }
+.ss-clear {
+    border: none; background: transparent; color: var(--text-tertiary);
+    font-size: 13px; padding: 4px;
+}
+.ss-clear:hover { color: var(--link); }
+.ss-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.ss-chip {
+    max-width: 100%; padding: 7px 13px; border: none; border-radius: 8px;
+    background: var(--surface-2); color: var(--text-primary);
+    font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.ss-chip:hover { background: var(--surface-hover); }
+.ss-empty { font-size: 13px; color: var(--text-tertiary); padding: 4px 0; }
+.ss-hot-title { font-size: 16px; font-weight: 600; margin: 20px 0 10px; }
+.ss-hot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+.ss-hot-item {
+    display: flex; align-items: baseline; gap: 8px; min-width: 0;
+    padding: 2px 0; cursor: pointer;
+}
+.ss-hot-item:hover .ss-hot-text { color: var(--link); }
+.ss-rank {
+    flex: none; width: 18px; color: var(--text-tertiary);
+    font-size: 15px; font-variant-numeric: tabular-nums;
+}
+.ss-hot-text {
+    min-width: 0; font-size: 14px; line-height: 1.35;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.ss-badge {
+    flex: none; padding: 1px 4px; border-radius: 3px;
+    color: #fff; font-size: 10px; line-height: 1.4;
+}
+.ss-badge.hot { background: #f03; }
+.ss-badge.new { background: #fa0; }
 .hd-right { display: flex; align-items: center; gap: 10px; margin-left: auto; flex-shrink: 0; }
 .hd-right .icon-btn {
     width: 40px; height: 40px; border-radius: 50%;
