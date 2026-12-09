@@ -43,6 +43,71 @@
             if (id) id.textContent = 'ID: ' + (me.userId || '-') + ' · 个人偏好保存在当前浏览器';
         }
 
+        // ---------- 改名：与频道页使用同一组接口 ----------
+        const renameBtn = document.getElementById('set-rename');
+        const modal = document.getElementById('set-rename-modal');
+        const input = document.getElementById('set-rename-input');
+        const tip = document.getElementById('set-rename-tip');
+        const saveBtn = document.getElementById('set-rename-save');
+        const nickIsOk = r => !!r && r.code === 200 && r.success !== false;
+
+        function closeRename() {
+            if (!modal) return;
+            modal.style.display = 'none';
+            if (tip) tip.style.display = 'none';
+        }
+        function openRename() {
+            if (!modal || !me) return;
+            if (input) input.value = String(me.nickname || '');
+            if (tip) tip.style.display = 'none';
+            modal.style.display = 'flex';
+            input.focus();
+            input.select();
+        }
+        if (me && renameBtn) {
+            renameBtn.style.display = '';
+            renameBtn.addEventListener('click', openRename);
+            const cancelBtn = document.getElementById('set-rename-cancel');
+            if (cancelBtn) cancelBtn.addEventListener('click', closeRename);
+            if (modal) modal.addEventListener('click', e => { if (e.target === modal) closeRename(); });
+            document.addEventListener('keydown', e => {
+                if (e.key === 'Escape' && modal.style.display !== 'none') closeRename();
+            });
+            if (saveBtn) saveBtn.addEventListener('click', async () => {
+                const nn = String(input.value || '').trim();
+                if (!nn) return YT.toast('昵称不能为空');
+                if (nn.length > 20) return YT.toast('昵称最多 20 个字符');
+                if (nn === String(me.nickname || '')) return YT.toast('昵称没有变化');
+
+                if (tip) tip.style.display = 'none';
+                saveBtn.disabled = true;
+                try {
+                    // 违禁词预检：老后端没这个接口时降级跳过，别挡住改名
+                    try {
+                        const chk = await YT.api.get('/api/user/check/nickname', { nickname: nn, userId: me.userId });
+                        if (chk && typeof chk.code !== 'undefined' && !nickIsOk(chk)) {
+                            if (tip) { tip.textContent = chk.message || '昵称包含违禁词，换一个试试'; tip.style.display = ''; }
+                            return;
+                        }
+                    } catch (e) { /* 接口不可用时跳过预检 */ }
+
+                    const r = await YT.api.post('/api/user/edit/nickname', { newNickname: nn, userId: me.userId });
+                    if (nickIsOk(r)) {
+                        try { localStorage.setItem('nickname', nn); } catch (e) { }
+                        YT.toast(r.message || '昵称修改成功');
+                        closeRename();
+                        setTimeout(() => { location.reload(); }, 500);
+                    } else {
+                        if (tip) { tip.textContent = (r && (r.message || r.error)) || '修改失败'; tip.style.display = ''; }
+                    }
+                } catch (e) {
+                    YT.toast('修改失败：' + (e.message || '网络错误'));
+                } finally {
+                    saveBtn.disabled = false;
+                }
+            });
+        }
+
         // 主题：null = 跟随系统
         let theme = 'system';
         try {

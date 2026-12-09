@@ -8,7 +8,7 @@
     <script>(function(){try{var s=localStorage.getItem('yt-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
     <link rel="stylesheet" href="css/dark.css">
     <link rel="stylesheet" href="css/style.css?v=21">
-    <link rel="stylesheet" href="css/settings.css?v=1">
+    <link rel="stylesheet" href="css/settings.css?v=2">
 </head>
 <body>
     <div id="app-header"></div>
@@ -25,8 +25,10 @@
                     <div class="set-desc" id="set-account-id">登录后可同步个人偏好</div>
                 </div>
                 <div class="set-actions">
+                    <button class="btn sm" id="set-rename" type="button" style="display:none;">改名</button>
+                    <a class="btn sm" href="accounts.html">账号与小号</a>
+                    <a class="btn red sm" href="upload.html">&#8679; 上传视频</a>
                     <a class="btn sm" href="profile.html">我的频道</a>
-                    <a class="btn sm" href="accounts.html">账号管理</a>
                 </div>
             </div>
         </section>
@@ -97,8 +99,24 @@
         <p class="set-footnote">设置保存在当前浏览器中，不会同步到其他设备。</p>
     </main>
 
+    <!-- 改名弹窗（与个人频道页同款接口） -->
+    <div class="bday-modal" id="set-rename-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="set-rename-title">
+        <div class="bday-box">
+            <div class="bday-head" id="set-rename-title">修改昵称</div>
+            <div class="bday-body">
+                <input type="text" id="set-rename-input" maxlength="20" placeholder="输入新昵称" aria-label="新昵称">
+                <div class="bday-tip">昵称会显示在频道、评论区和私信中，最多 20 个字符。</div>
+                <div class="bday-tip" id="set-rename-tip" style="display:none;color:var(--danger);"></div>
+            </div>
+            <div class="bday-foot">
+                <button class="btn sm" id="set-rename-cancel" type="button">取消</button>
+                <button class="btn primary sm" id="set-rename-save" type="button">保存</button>
+            </div>
+        </div>
+    </div>
+
     <script src="js/theme.js?v=1"></script>
     <script src="js/common.js?v=33"></script>
-    <script src="js/settings.js?v=1"></script>
+    <script src="js/settings.js?v=2"></script>
 </body>
 </html>
