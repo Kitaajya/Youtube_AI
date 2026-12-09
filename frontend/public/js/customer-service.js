@@ -96,6 +96,8 @@
 
         let loaded = false;
         let sending = false;
+        const drag = (window.YT && YT.makeDraggable)
+            ? YT.makeDraggable(fab, { storageKey: 'yt_cs_fab_pos', panel }) : null;
 
         function addMsg(role, contentHtml, isHtml) {
             const div = document.createElement('div');
@@ -160,7 +162,10 @@
 
         fab.addEventListener('click', () => {
             panel.classList.toggle('hidden');
-            if (!panel.classList.contains('hidden')) { loadHistory(); input.focus(); }
+            if (!panel.classList.contains('hidden')) {
+                if (drag) drag.syncPanel();
+                loadHistory(); input.focus();
+            }
         });
         closeBtn.addEventListener('click', () => panel.classList.add('hidden'));
 

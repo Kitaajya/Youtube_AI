@@ -781,7 +781,7 @@ const YT = (() => {
         if (!document.getElementById('yt-cs-js')) {
             const s = document.createElement('script');
             s.id = 'yt-cs-js';
-            s.src = 'js/customer-service.js?v=2';
+            s.src = 'js/customer-service.js?v=3';
             document.body.appendChild(s);
         }
     })();
@@ -1192,9 +1192,94 @@ const YT = (() => {
     // 生日贺卡：全站生效，仅登录用户且今天生日时弹一次
     document.addEventListener('DOMContentLoaded', () => { maybeBirthdayCard().catch(() => { }); });
 
+    // ---------- 悬浮球拖拽（智能客服 / DeepSeek 助手） ----------
+    // 只拖动圆球；面板自动贴到球旁边。位置存 localStorage，刷新后保持。
+    function makeDraggable(el, opts) {
+        if (!el) return null;
+        const key = opts.storageKey;
+        const panel = opts.panel || null;
+        const GAP = 12;
+        el.classList.add('draggable-fab');
+        el.style.touchAction = 'none';
+
+        const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
+        function saved() {
+            try {
+                const p = JSON.parse(localStorage.getItem(key) || 'null');
+                return p && Number.isFinite(p.x) && Number.isFinite(p.y) ? p : null;
+            } catch (e) { return null; }
+        }
+        function apply(x, y) {
+            el.style.right = 'auto'; el.style.bottom = 'auto';
+            el.style.left = x + 'px'; el.style.top = y + 'px';
+        }
+        function positionPanel() {
+            if (!panel) return;
+            const r = el.getBoundingClientRect();
+            const w = panel.offsetWidth || 380;
+            const h = panel.offsetHeight || 600;
+            let left = r.right + GAP;
+            if (left + w > window.innerWidth - 8) left = r.left - w - GAP;
+            left = clamp(left, 8, Math.max(8, window.innerWidth - w - 8));
+            const top = clamp(r.top + r.height / 2 - h / 2, 8, Math.max(8, window.innerHeight - h - 8));
+            panel.style.right = 'auto'; panel.style.bottom = 'auto';
+            panel.style.left = left + 'px'; panel.style.top = top + 'px';
+        }
+        function initPosition() {
+            const p = saved();
+            const r = el.getBoundingClientRect();
+            if (p) {
+                apply(clamp(p.x, 0, Math.max(0, window.innerWidth - r.width)),
+                    clamp(p.y, 0, Math.max(0, window.innerHeight - r.height)));
+            }
+            positionPanel();
+        }
+        initPosition();
+        window.addEventListener('resize', () => initPosition());
+
+        let dragging = false, moved = false, pid = null, offX = 0, offY = 0, justDragged = false;
+        el.addEventListener('pointerdown', e => {
+            if (e.button !== undefined && e.button !== 0) return;
+            const r = el.getBoundingClientRect();
+            dragging = true; moved = false; pid = e.pointerId;
+            offX = e.clientX - r.left; offY = e.clientY - r.top;
+            el.classList.add('dragging');
+            try { el.setPointerCapture(e.pointerId); } catch (err) { }
+        });
+        el.addEventListener('pointermove', e => {
+            if (!dragging || e.pointerId !== pid) return;
+            const r = el.getBoundingClientRect();
+            const x = clamp(e.clientX - offX, 0, Math.max(0, window.innerWidth - r.width));
+            const y = clamp(e.clientY - offY, 0, Math.max(0, window.innerHeight - r.height));
+            if (Math.abs(x - r.left) > 2 || Math.abs(y - r.top) > 2) moved = true;
+            apply(x, y);
+            positionPanel();
+        });
+        function end(e) {
+            if (!dragging || (e && e.pointerId !== pid)) return;
+            dragging = false;
+            el.classList.remove('dragging');
+            try { el.releasePointerCapture(pid); } catch (err) { }
+            if (moved) {
+                justDragged = true;
+                const r = el.getBoundingClientRect();
+                try { localStorage.setItem(key, JSON.stringify({ x: r.left, y: r.top })); } catch (err) { }
+            }
+        }
+        el.addEventListener('pointerup', end);
+        el.addEventListener('pointercancel', end);
+        // 拖动结束浏览器会补发 click，这里吞掉，避免误开关面板
+        el.addEventListener('click', e => {
+            if (!justDragged) return;
+            justDragged = false;
+            e.preventDefault(); e.stopImmediatePropagation();
+        }, true);
+        return { syncPanel: positionPanel };
+    }
+
     return { api, randId, user, requireLogin, logout, esc, pick, mediaUrl, thumb, timeAgo, fmtNum,
         fmtFull, toast, safeFrom, currentPath, FROM_KEY, IC, todayMD, isBirthdayToday, birthdayOf,
         avatarHtml, myAvatar, refreshMyAvatar, commentEmoji,
-        markSearchable };})();
+        markSearchable, makeDraggable };})();
 //截止2026/10/16/8:34，我已经修复了通知红点bug，以上的红点bug注释作废
 //2026/10/21/14:48 修复通知图标丢失及文字重复问题

@@ -483,6 +483,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (!toggleBtn) return;
 
+    const drag = YT.makeDraggable
+        ? YT.makeDraggable(toggleBtn, { storageKey: 'yt_ai_fab_pos', panel }) : null;
+
     const STORAGE_KEY = 'yt_ai_chat_history';
 
     // 🟢 1. 从 sessionStorage 加载历史记录
@@ -543,7 +546,10 @@ document.addEventListener('DOMContentLoaded', () => {
     // 开关面板
     toggleBtn.addEventListener('click', () => {
         panel.classList.toggle('hidden');
-        if (!panel.classList.contains('hidden')) input.focus();
+        if (!panel.classList.contains('hidden')) {
+            if (drag) drag.syncPanel();
+            input.focus();
+        }
     });
     closeBtn.addEventListener('click', () => panel.classList.add('hidden'));
 

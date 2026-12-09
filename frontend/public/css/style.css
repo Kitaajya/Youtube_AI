@@ -889,6 +889,14 @@ html.has-sb[data-sb="mini"] body { padding-left: 72px; }
     transform: translateY(20px);
 }
 
+/* 悬浮球可拖拽：拖动时去掉 hover 缩放，避免位置抖动 */
+.draggable-fab { touch-action: none; user-select: none; }
+#ai-toggle-btn.dragging, .cs-fab.dragging {
+    transform: none !important;
+    transition: none !important;
+    cursor: grabbing;
+}
+
 .ai-header {
     padding: 12px 16px;
     background-color: var(--surface);
