@@ -292,7 +292,7 @@
         }).catch(() => { });
 
     const isMine = currentUserId && currentUserId === upId;
-    if (isMine) { $('#btn-edit').style.display = ''; $('#btn-del').style.display = ''; }
+    if (isMine) { $('#w-more-wrap').style.display = ''; }
 
     // ---------- 播放器 ----------
     let path = String(YT.pick(video, 'video_path'));
@@ -519,6 +519,51 @@
     }
 
     favBtn.onclick = () => { if (YT.requireLogin()) openFav(); };
+
+    // ---------- 作者三点菜单：隐私设置 ----------
+    const moreWrap = $('#w-more-wrap'), morePop = $('#w-more-pop'), moreBtn = $('#btn-more');
+    const privateBtn = $('#btn-private'), privBadge = $('#w-priv-badge');
+    function closeMore() { moreWrap.classList.remove('open'); }
+    function paintPrivacy() {
+        const priv = YT.isPrivateVideo(id);
+        privateBtn.textContent = priv ? '已设为仅自己可见' : '设为仅自己可见';
+        privateBtn.disabled = priv;
+        privBadge.style.display = priv ? 'inline-flex' : 'none';
+    }
+    if (moreBtn) {
+        paintPrivacy();
+        moreBtn.addEventListener('click', e => {
+            e.stopPropagation();
+            moreWrap.classList.toggle('open');
+        });
+        morePop.addEventListener('click', e => e.stopPropagation());
+        document.addEventListener('click', closeMore);
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMore(); });
+
+        privateBtn.addEventListener('click', async () => {
+            if (privateBtn.disabled) return;
+            privateBtn.disabled = true;
+            try {
+                const r = await YT.api.post('/api/video/set/video/private', {
+                    videoId: id, userId: currentUserId
+                });
+                if (r.success) {
+                    YT.markPrivateVideo(id);
+                    paintPrivacy();
+                    YT.toast(r.message && r.message.includes('重复')
+                        ? '该视频已是仅自己可见'
+                        : '已设为仅自己可见，其他用户将无法看到');
+                    closeMore();
+                } else {
+                    YT.toast(r.message || '设置失败');
+                }
+            } catch (e) {
+                YT.toast('请求失败：' + e.message);
+            } finally {
+                paintPrivacy();
+            }
+        });
+    }
 
     // ---------- 自己视频操作 ----------
     $('#btn-edit').onclick = async () => {

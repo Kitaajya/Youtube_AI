@@ -605,6 +605,30 @@ html.has-sb[data-sb="mini"] body { padding-left: 72px; }
 .fav-close { align-self: stretch; width: 100%; justify-content: center; margin-top: 10px; }
 .w-title { font-size: 18px; font-weight: 500; margin: 16px 0 8px; }
 .w-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+/* 作者三点菜单：修改标题 / 仅自己可见 / 删除 */
+.w-more-wrap { position: relative; }
+.w-more-btn { width: 34px; padding: 0; justify-content: center; }
+.w-more-pop {
+    display: none; position: absolute; top: 36px; right: 0;
+    min-width: 168px; padding: 6px; z-index: 50;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; box-shadow: var(--shadow-menu);
+}
+.w-more-wrap.open .w-more-pop { display: block; }
+.w-more-pop button {
+    display: block; width: 100%; text-align: left;
+    padding: 9px 10px; border: 0; border-radius: 6px;
+    background: transparent; color: var(--text-primary);
+    font-size: 13px; cursor: pointer;
+}
+.w-more-pop button:hover:not(:disabled) { background: var(--surface-hover); }
+.w-more-pop button:disabled { color: var(--text-tertiary); cursor: default; }
+.w-more-pop button.danger { color: var(--danger); }
+.w-priv-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin: -2px 0 10px; padding: 4px 10px; border-radius: 14px;
+    background: var(--surface-2); color: var(--text-secondary); font-size: 12px;
+}
 .w-up { display: flex; align-items: center; gap: 10px; margin: 12px 0; }
 .w-up .name { font-size: 15px; font-weight: 500; }
 .w-stats { color: var(--text-secondary); font-size: 13px; }

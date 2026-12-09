@@ -1141,4 +1141,26 @@ public class VideoService {
         sendCommentNotify(cid, videoId, uid, c.isEmpty() ? "[表情]" : c, pid);
         return Result.success("评论成功！", Map.of("commentId", cid, "userId", uid));
     }
+
+    /**
+     * <h1>视频的隐私性设置</h1>
+     * @author Conan Doyle
+     * @since 2026/12/09/17:01
+     *
+     * @功能: 把视频设置成隐私，仅自己可见。
+     * @param videoId
+     * @param userId
+     * @return 1 公开视频；0，隐藏视频，其他人看不见
+     * 注意：默认isPublic==1。如果上传视频时想要把此视频设置成隐私，可以在上传视频的页面下方勾选“仅自己可见选项”，这个选项默认是不勾选的。
+     * 如果上传视频结束后用户想要把视频设置成隐私，仅自己可见，可以在视频下方的三个竖线（设置里）勾选“仅自己可见”
+     * **/
+    public Result<Map<String,Object>> setVideoPrivate(long videoId,String userId){
+        try {
+            int k=vm.setVideoPrivate(videoId,userId);
+            if(k!=0) return Result.success("设置成功！",Map.of("videoId",videoId,"userId",userId));
+        }catch (DuplicateKeyException esq){
+            return Result.success("请勿重复设置！",Map.of("videoId",videoId,"userId",userId));
+        }
+        return Result.fail("设置失败！");
+    }
 }

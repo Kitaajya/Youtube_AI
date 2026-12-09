@@ -510,4 +510,21 @@ public class VideoController {
                                                           @RequestParam(required = false) String emojiOwner){
         return vs.addCommentWithEmoji(commentId, videoId, userId, content, parentId, commentType, emojiId, emojiOwner);
     }
+
+    /**
+     * <h1>视频的隐私性设置</h1>
+     * @author Conan Doyle
+     * @since 2026/12/09/17:01
+     *
+     * @功能: 把视频设置成隐私，仅自己可见。
+     * @param videoId
+     * @param userId
+     * @return 1 公开视频；0，隐藏视频，其他人看不见
+     * 注意：默认isPublic==1。如果上传视频时想要把此视频设置成隐私，可以在上传视频的页面下方勾选“仅自己可见选项”，这个选项默认是不勾选的。
+     * 如果上传视频结束后用户想要把视频设置成隐私，仅自己可见，可以在视频下方的三个竖线（设置里）勾选“仅自己可见”
+     * **/
+    @PostMapping("/set/video/private")
+    public Result<Map<String,Object>> setVideoPrivate(@RequestParam long videoId,@RequestParam String userId){
+        return vs.setVideoPrivate(videoId, userId);
+    }
 }

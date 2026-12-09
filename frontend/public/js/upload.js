@@ -16,6 +16,23 @@
     const shieldInput = $('#shield-ids');
     const dropdown = $('#user-dropdown');
 
+    // 后端默认 is_public=1：勾选“仅自己可见”后在发布成功后调用隐私接口设为 0
+    async function applyPrivacy(videoId) {
+        const box = $('#is-private-only');
+        if (!box || !box.checked) return;
+        try {
+            const r = await YT.api.post('/api/video/set/video/private', { videoId, userId: me.userId });
+            if (r.success) {
+                YT.markPrivateVideo(videoId);
+                YT.toast(r.message && r.message.includes('重复') ? '该视频已是仅自己可见' : '已设为仅自己可见');
+            } else {
+                YT.toast(r.message || '隐私设置失败，请到视频设置里重试');
+            }
+        } catch (e) {
+            YT.toast('隐私设置请求失败：' + e.message);
+        }
+    }
+
     // ================= 1. 绑定 @ 搜索功能 =================
     if (shieldInput && dropdown) {
         let searchTimer = null;
@@ -224,6 +241,10 @@
                 }
                 // ==========================
 
+                // 隐私设置：仅自己可见（默认公开，勾选后才调接口）
+                ptxt.textContent = '视频已发布，正在应用隐私设置…';
+                await applyPrivacy(data.videoId);
+
                 fill.style.width = '100%';
                 ptxt.textContent = '发布成功，正在跳转…';
                 show('发布成功！', true);
@@ -260,6 +281,7 @@
             const data = r.data || {};
             if (r.success && data.videoId) {
                 show('登记成功，视频 ID：' + data.videoId, true);
+                await applyPrivacy(data.videoId);
                 remember(data.videoId, title, videoPath);
                 setTimeout(() => location.href = 'watch.html?id=' + data.videoId, 900);
             } else {

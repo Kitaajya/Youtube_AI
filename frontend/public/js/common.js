@@ -1188,6 +1188,24 @@ const YT = (() => {
         return html.replace(/\u0001S(\d+)E/g, (m, i) => tokens[Number(i)] || '');
     }
 
+    // ---------- 视频隐私状态（本地标记：后端列表/详情目前不返回 is_public） ----------
+    const PRIVATE_VIDEO_KEY = 'yt_private_videos';
+    function privateVideoIds() {
+        try {
+            const arr = JSON.parse(localStorage.getItem(PRIVATE_VIDEO_KEY) || '[]');
+            return Array.isArray(arr) ? arr.map(String) : [];
+        } catch (e) { return []; }
+    }
+    function isPrivateVideo(id) {
+        return privateVideoIds().includes(String(id));
+    }
+    function markPrivateVideo(id) {
+        const ids = privateVideoIds(), k = String(id);
+        if (ids.includes(k)) return;
+        ids.push(k);
+        try { localStorage.setItem(PRIVATE_VIDEO_KEY, JSON.stringify(ids)); } catch (e) { }
+    }
+
     document.addEventListener('DOMContentLoaded', renderHeader);
     // 生日贺卡：全站生效，仅登录用户且今天生日时弹一次
     document.addEventListener('DOMContentLoaded', () => { maybeBirthdayCard().catch(() => { }); });
@@ -1290,6 +1308,6 @@ const YT = (() => {
     return { api, randId, user, requireLogin, logout, esc, pick, mediaUrl, thumb, timeAgo, fmtNum,
         fmtFull, toast, safeFrom, currentPath, FROM_KEY, IC, todayMD, isBirthdayToday, birthdayOf,
         avatarHtml, myAvatar, refreshMyAvatar, commentEmoji,
-        markSearchable, makeDraggable };})();
+        markSearchable, makeDraggable, isPrivateVideo, markPrivateVideo };})();
 //截止2026/10/16/8:34，我已经修复了通知红点bug，以上的红点bug注释作废
 //2026/10/21/14:48 修复通知图标丢失及文字重复问题

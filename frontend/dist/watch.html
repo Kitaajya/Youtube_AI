@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="/css/vars.css">
     <script>(function(){try{var s=localStorage.getItem('yt-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
     <link rel="stylesheet" href="/css/dark.css">
-    <link rel="stylesheet" href="/css/style.css?v=20">
+    <link rel="stylesheet" href="/css/style.css?v=21">
 </head>
 <body>
 <div id="app-header"></div>
@@ -20,6 +20,10 @@
         </div>
 
         <h1 class="w-title" id="w-title">加载中…</h1>
+        <div class="w-priv-badge" id="w-priv-badge" style="display:none;">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            仅自己可见
+        </div>
 
         <!-- ================= 强行绑定的点赞 UI ================= -->
         <div class="w-bar">
@@ -38,8 +42,19 @@
             </button>
 
             <button class="btn sm" id="btn-fav" style="display:none;">&#128278; 收藏</button>
-            <button class="btn sm" id="btn-edit" style="display:none;">修改标题</button>
-            <button class="btn sm" id="btn-del" style="display:none;">删除视频</button>
+            <!-- 作者专用“三个竖线”菜单：修改标题 / 隐私设置 / 删除 -->
+            <div class="w-more-wrap" id="w-more-wrap" style="display:none;">
+                <button class="btn sm w-more-btn" id="btn-more" type="button" title="更多操作" aria-label="更多操作">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+                        <circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/>
+                    </svg>
+                </button>
+                <div class="w-more-pop" id="w-more-pop">
+                    <button type="button" id="btn-edit">修改标题</button>
+                    <button type="button" id="btn-private">设为仅自己可见</button>
+                    <button type="button" id="btn-del" class="danger">删除视频</button>
+                </div>
+            </div>
         </div>
         <!-- ================================================== -->
 
@@ -82,7 +97,7 @@
 </div>
 
 <script src="/js/theme.js?v=1"></script>
-<script src="/js/common.js?v=31"></script>
-<script src="/js/watch.js?v=24"></script>
+<script src="/js/common.js?v=32"></script>
+<script src="/js/watch.js?v=25"></script>
 </body>
 </html>
