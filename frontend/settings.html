@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>设置 - YouTube</title>
+    <link rel="stylesheet" href="css/vars.css">
+    <script>(function(){try{var s=localStorage.getItem('yt-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+    <link rel="stylesheet" href="css/dark.css">
+    <link rel="stylesheet" href="css/style.css?v=21">
+    <link rel="stylesheet" href="css/settings.css?v=1">
+</head>
+<body>
+    <div id="app-header"></div>
+
+    <main class="set-wrap">
+        <h1 class="set-title">设置</h1>
+
+        <!-- 账号 -->
+        <section class="set-card">
+            <div class="set-card-h">账号</div>
+            <div class="set-row">
+                <div class="set-info">
+                    <div class="set-label" id="set-account-name">未登录</div>
+                    <div class="set-desc" id="set-account-id">登录后可同步个人偏好</div>
+                </div>
+                <div class="set-actions">
+                    <a class="btn sm" href="profile.html">我的频道</a>
+                    <a class="btn sm" href="accounts.html">账号管理</a>
+                </div>
+            </div>
+        </section>
+
+        <!-- 外观 -->
+        <section class="set-card">
+            <div class="set-card-h">外观</div>
+            <div class="set-row">
+                <div class="set-info">
+                    <div class="set-label">主题模式</div>
+                    <div class="set-desc">选择浅色、深色，或跟随系统设置</div>
+                </div>
+                <div class="set-seg" id="set-theme">
+                    <button type="button" data-value="light">浅色</button>
+                    <button type="button" data-value="dark">深色</button>
+                    <button type="button" data-value="system">跟随系统</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 隐私与可见性 -->
+        <section class="set-card">
+            <div class="set-card-h">隐私与可见性</div>
+            <div class="set-row">
+                <div class="set-info">
+                    <div class="set-label">上传视频的默认可见范围</div>
+                    <div class="set-desc">上传页面会按这里的设置预选“仅自己可见”，仍可在上传时单独修改</div>
+                </div>
+                <div class="set-seg" id="set-privacy">
+                    <button type="button" data-value="public">公开</button>
+                    <button type="button" data-value="private">仅自己可见</button>
+                </div>
+            </div>
+            <div class="set-row">
+                <div class="set-info">
+                    <div class="set-label">搜索历史</div>
+                    <div class="set-desc" id="set-history-count">本机已保存 0 条搜索记录</div>
+                </div>
+                <div class="set-actions">
+                    <button class="btn sm" id="set-history-clear" type="button">清空搜索历史</button>
+                </div>
+            </div>
+            <div class="set-row">
+                <div class="set-info">
+                    <div class="set-label">私密视频标记</div>
+                    <div class="set-desc" id="set-private-count">本机已标记 0 个仅自己可见的视频</div>
+                </div>
+                <div class="set-actions">
+                    <button class="btn sm" id="set-private-clear" type="button">清除本机标记</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- 交互位置 -->
+        <section class="set-card">
+            <div class="set-card-h">悬浮助手</div>
+            <div class="set-row">
+                <div class="set-info">
+                    <div class="set-label">悬浮球位置</div>
+                    <div class="set-desc">智能客服与 DeepSeek 助手的拖动位置保存在本机</div>
+                </div>
+                <div class="set-actions">
+                    <button class="btn sm" id="set-fab-reset" type="button">恢复默认位置</button>
+                </div>
+            </div>
+        </section>
+
+        <p class="set-footnote">设置保存在当前浏览器中，不会同步到其他设备。</p>
+    </main>
+
+    <script src="js/theme.js?v=1"></script>
+    <script src="js/common.js?v=33"></script>
+    <script src="js/settings.js?v=1"></script>
+</body>
+</html>

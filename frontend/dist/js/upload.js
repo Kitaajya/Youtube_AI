@@ -16,6 +16,12 @@
     const shieldInput = $('#shield-ids');
     const dropdown = $('#user-dropdown');
 
+    // 设置页里的默认可见范围：仅自己可见时预先勾选
+    try {
+        const privacyBox = $('#is-private-only');
+        if (privacyBox && localStorage.getItem('yt_upload_privacy_default') === 'private') privacyBox.checked = true;
+    } catch (e) { /* 隐私模式忽略 */ }
+
     // 后端默认 is_public=1：勾选“仅自己可见”后在发布成功后调用隐私接口设为 0
     async function applyPrivacy(videoId) {
         const box = $('#is-private-only');

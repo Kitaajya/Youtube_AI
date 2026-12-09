@@ -1,0 +1,97 @@
+/* 设置页：本机偏好集中管理 */
+(function () {
+    const KEY_THEME = 'yt-theme';
+    const KEY_PRIVACY = 'yt_upload_privacy_default';
+    const KEY_HISTORY = 'yt_search_history';
+    const KEY_PRIVATE = 'yt_private_videos';
+    const FAB_KEYS = ['yt_ai_fab_pos', 'yt_cs_fab_pos'];
+
+    function getJSON(key) {
+        try {
+            const v = JSON.parse(localStorage.getItem(key) || '[]');
+            return Array.isArray(v) ? v : [];
+        } catch (e) { return []; }
+    }
+    function activate(wrap, value) {
+        if (!wrap) return;
+        wrap.querySelectorAll('button').forEach(b => {
+            b.classList.toggle('active', b.dataset.value === value);
+        });
+    }
+    function bindSeg(wrap, onPick) {
+        if (!wrap) return;
+        wrap.addEventListener('click', e => {
+            const b = e.target.closest('button[data-value]');
+            if (!b) return;
+            onPick(b.dataset.value);
+        });
+    }
+
+    function refreshCounts() {
+        const h = document.getElementById('set-history-count');
+        const p = document.getElementById('set-private-count');
+        if (h) h.textContent = '本机已保存 ' + getJSON(KEY_HISTORY).length + ' 条搜索记录';
+        if (p) p.textContent = '本机已标记 ' + getJSON(KEY_PRIVATE).length + ' 个仅自己可见的视频';
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const me = typeof YT !== 'undefined' && YT.user ? YT.user() : null;
+        const name = document.getElementById('set-account-name');
+        const id = document.getElementById('set-account-id');
+        if (me) {
+            if (name) name.textContent = me.nickname || me.userId || '已登录';
+            if (id) id.textContent = 'ID: ' + (me.userId || '-') + ' · 个人偏好保存在当前浏览器';
+        }
+
+        // 主题：null = 跟随系统
+        let theme = 'system';
+        try {
+            const t = localStorage.getItem(KEY_THEME);
+            if (t === 'light' || t === 'dark') theme = t;
+        } catch (e) { }
+        activate(document.getElementById('set-theme'), theme);
+        bindSeg(document.getElementById('set-theme'), value => {
+            try {
+                if (value === 'system') localStorage.removeItem(KEY_THEME);
+                else localStorage.setItem(KEY_THEME, value);
+            } catch (e) { }
+            // 重新加载以同步顶栏按钮与所有页面的主题
+            location.reload();
+        });
+
+        // 上传默认可见范围
+        let privacy = 'public';
+        try { if (localStorage.getItem(KEY_PRIVACY) === 'private') privacy = 'private'; } catch (e) { }
+        activate(document.getElementById('set-privacy'), privacy);
+        bindSeg(document.getElementById('set-privacy'), value => {
+            try { localStorage.setItem(KEY_PRIVACY, value); } catch (e) { }
+            activate(document.getElementById('set-privacy'), value);
+            YT.toast(value === 'private' ? '上传视频将默认设为仅自己可见' : '上传视频将默认公开');
+        });
+
+        refreshCounts();
+
+        const clearHistory = document.getElementById('set-history-clear');
+        if (clearHistory) clearHistory.onclick = () => {
+            try { localStorage.removeItem(KEY_HISTORY); } catch (e) { }
+            refreshCounts();
+            YT.toast('搜索历史已清空');
+        };
+
+        const clearPrivate = document.getElementById('set-private-clear');
+        if (clearPrivate) clearPrivate.onclick = () => {
+            const n = getJSON(KEY_PRIVATE).length;
+            if (!n) { YT.toast('没有本机私密标记'); return; }
+            if (!confirm('清除本机对 ' + n + ' 个视频的私密标记？\n这不会改变服务器上的视频可见状态。')) return;
+            try { localStorage.removeItem(KEY_PRIVATE); } catch (e) { }
+            refreshCounts();
+            YT.toast('本机私密标记已清除');
+        };
+
+        const resetFab = document.getElementById('set-fab-reset');
+        if (resetFab) resetFab.onclick = () => {
+            FAB_KEYS.forEach(k => { try { localStorage.removeItem(k); } catch (e) { } });
+            YT.toast('已恢复默认位置，刷新页面后生效');
+        };
+    });
+})();

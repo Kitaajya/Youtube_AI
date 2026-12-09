@@ -901,6 +901,7 @@ const YT = (() => {
                             <a href="message.html">私信</a>
                             <a href="upload.html">上传视频</a>
                             <a href="dynamic.html">我的动态</a>
+                            <a href="settings.html">设置</a>
                             <button id="yt-logout">退出登录</button>
                         </div>
                     </div>`
