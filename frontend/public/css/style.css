@@ -80,6 +80,23 @@ button { font-family: inherit; cursor: pointer; }
     font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .ss-chip:hover { background: var(--surface-hover); }
+/* 单条历史删除：悬停 0.5 秒后在右上角露出 SVG 垃圾桶 */
+.ss-chip-wrap { position: relative; display: inline-flex; max-width: 100%; }
+.ss-history-del {
+    position: absolute; top: -6px; right: -6px; z-index: 1;
+    width: 20px; height: 20px; padding: 3px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--border); border-radius: 50%;
+    background: var(--surface); color: var(--text-secondary);
+    opacity: 0; visibility: hidden; transform: scale(.8);
+    transition: opacity .15s, transform .15s, visibility 0s linear .15s;
+}
+.ss-chip-wrap:hover .ss-history-del,
+.ss-history-del:focus-visible {
+    opacity: 1; visibility: visible; transform: scale(1);
+    transition: opacity .15s linear .5s, transform .15s linear .5s, visibility 0s linear .5s;
+}
+.ss-history-del:hover { color: #f03; border-color: #f03; }
 .ss-empty { font-size: 13px; color: var(--text-tertiary); padding: 4px 0; }
 .ss-hot-title { font-size: 16px; font-weight: 600; margin: 20px 0 10px; }
 .ss-hot-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }

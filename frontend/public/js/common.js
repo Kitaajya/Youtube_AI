@@ -788,6 +788,7 @@ const YT = (() => {
 
     // ---------- 搜索下拉：搜索历史 + 8 条热度词条 ----------
     const SEARCH_HISTORY_KEY = 'yt_search_history';
+    const TRASH_IC = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 10v6M14 10v6"/></svg>';
     const HOT_FALLBACK = [
         '什么是Java', 'AI总结去哪了', 'Spring Boot教程', '减肥食谱推荐',
         'C++和Rust的区别', '考研英语攻略', '穿搭技巧', '搞笑视频合集'
@@ -806,6 +807,12 @@ const YT = (() => {
             const h = getSearchHistory().filter(x => x !== kw);
             h.unshift(kw);
             localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(h.slice(0, 12)));
+        } catch (e) { /* 隐私模式下 localStorage 可能不可写 */ }
+    }
+    function removeSearchHistory(kw) {
+        try {
+            localStorage.setItem(SEARCH_HISTORY_KEY,
+                JSON.stringify(getSearchHistory().filter(x => x !== kw)));
         } catch (e) { /* 隐私模式下 localStorage 可能不可写 */ }
     }
     function shortHotTerm(title) {
@@ -917,7 +924,10 @@ const YT = (() => {
                 + (h.length ? '<button class="ss-clear" type="button">清空</button>' : '') + '</div>';
             const chips = h.length
                 ? `<div class="ss-chips">${h.map(x =>
-                    `<button class="ss-chip" type="button" data-history="${esc(x)}">${esc(x)}</button>`).join('')}</div>`
+                    `<span class="ss-chip-wrap">
+                        <button class="ss-chip" type="button" data-history="${esc(x)}">${esc(x)}</button>
+                        <button class="ss-history-del" type="button" data-del="${esc(x)}" title="删除此记录" aria-label="删除搜索历史">${TRASH_IC}</button>
+                    </span>`).join('')}</div>`
                 : '<div class="ss-empty">还没有搜索记录</div>';
             suggest.innerHTML = head + chips + '<div class="ss-hot-title">全站热搜</div><div class="ss-hot-grid"></div>';
         }
@@ -958,6 +968,14 @@ const YT = (() => {
         document.addEventListener('mousedown', e => { if (!searchForm.contains(e.target)) hideSuggest(); });
         document.addEventListener('keydown', e => { if (e.key === 'Escape') hideSuggest(); });
         suggest.addEventListener('click', e => {
+            const del = e.target.closest('.ss-history-del');
+            if (del) {
+                e.preventDefault(); e.stopPropagation();
+                removeSearchHistory(del.dataset.del);
+                renderHistory();
+                renderHot(hotTermsCache || pickHotTerms([]));
+                return;
+            }
             if (e.target.closest('.ss-clear')) {
                 try { localStorage.removeItem(SEARCH_HISTORY_KEY); } catch (err) { }
                 renderHistory();
