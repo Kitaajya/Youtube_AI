@@ -32,10 +32,18 @@ public interface DynamicMapper {
     @Delete("DELETE FROM dynamic WHERE myid=#{id} AND create_time=#{createTime}")
     int deleteDynamic(@Param("id")String id,@Param("createTime") LocalDateTime createTime);
 
+    //注意：SQL 里用的是 #{newContent}，@Param 必须同名，写成 "content" 会 BindingException
     @Update("UPDATE dynamic SET content=#{newContent} WHERE myid=#{id} AND create_time=#{createTime}")
-    int editDynamic(@Param("content") String newContent,
+    int editDynamic(@Param("newContent") String newContent,
                     @Param("id") String id,
                     @Param("createTime") LocalDateTime createTime);
+
+    //判断这条动态是否还存在（改 / 删之前先查，避免把「影响行数 0」误判成失败）
+    @Select("""
+    SELECT COUNT(*) FROM dynamic WHERE myid=#{id} AND create_time=#{createTime}
+    """)
+    int countByIdAndTime(@Param("id") String id,
+                         @Param("createTime") LocalDateTime createTime);
 
     @Select("""
     SELECT * FROM content_comments
