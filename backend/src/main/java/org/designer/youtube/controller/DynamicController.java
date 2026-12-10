@@ -50,11 +50,12 @@ public class DynamicController {
     }
 
     //动态里 @ 他人：targetUserIds 逗号分隔，可传多个（非好友也能 @，被拉黑的会被跳过）
+    //service 已经返回 Result，这里直接返回，不能再套一层 Result.success
     @PostMapping("/dynamic/at")
     public Result<Map<String,Object>> atUsers(@RequestParam String id,
                                               @RequestParam String userId,
                                               @RequestParam(required = false) String targetUserIds) {
-        return Result.success(dynamicService.atUsers(id, userId, targetUserIds));
+        return dynamicService.atUsers(id, userId, targetUserIds);
     }
 
     //这条动态 @ 了谁

@@ -70,17 +70,13 @@ public class DynamicService {
 
     //动态 @ 他人：非好友也能 @，被艾特者拉黑了发布者就静默跳过（不是整条失败）
     //targetUserIds 用逗号分隔传进来；同一个人重复 @ 由 INSERT IGNORE + 主键兜底
-    public Map<String,Object> atUsers(String myid, String fromUserId, String targetUserIds){
-        Map<String,Object> res = new LinkedHashMap<>();
+    //返回值直接是 Result<T>：失败走 Result.fail，controller 不再二次包装
+    public Result<Map<String,Object>> atUsers(String myid, String fromUserId, String targetUserIds){
         if(myid == null || myid.isBlank() || fromUserId == null || fromUserId.isBlank()){
-            res.put("success", false);
-            res.put("message", "缺少动态 ID 或用户 ID");
-            return res;
+            return Result.fail("缺少动态 ID 或用户 ID");
         }
         if(dynamicMapper.countOwnDynamic(myid, fromUserId) == 0){
-            res.put("success", false);
-            res.put("message", "只能 @ 自己发布的动态");
-            return res;
+            return Result.fail("只能 @ 自己发布的动态");
         }
         List<String> ok = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
@@ -96,11 +92,10 @@ public class DynamicService {
                 ok.add(t);
             }
         }
-        res.put("success", true);
-        res.put("message", ok.isEmpty() ? "没有可 @ 的人" : "已 @ " + ok.size() + " 人");
-        res.put("data", dynamicMapper.selectMentions(myid));
-        res.put("skipped", skipped);                                   // 被拉黑跳过的人，前端可提示
-        return res;
+        Map<String,Object> data = new LinkedHashMap<>();
+        data.put("mentions", dynamicMapper.selectMentions(myid));      // 这条动态当前 @ 了谁
+        data.put("skipped", skipped);                                 // 被拉黑跳过的人，前端可提示
+        return Result.success(ok.isEmpty() ? "没有可 @ 的人" : "已 @ " + ok.size() + " 人", data);
     }
 
     //这条动态 @ 了谁
