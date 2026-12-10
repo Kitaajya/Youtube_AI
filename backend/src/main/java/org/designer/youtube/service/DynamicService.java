@@ -2,12 +2,15 @@ package org.designer.youtube.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.designer.youtube.common.Result;
 import org.designer.youtube.mapper.DynamicMapper;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 @Slf4j
@@ -16,8 +19,21 @@ import java.util.Map;
 //@Cacheable，不能加缓存，因为Spring不认识Flux
 public class DynamicService {
     public final DynamicMapper dynamicMapper;
-    //查-写-删-修
-    public List<Map<String,Object>> selectDynamic(String id,String content,LocalDateTime createTime){
+
+    /**
+     *
+     * <h1>查看动态</h1>
+     * <h6>以下接口分别为：写动态，删动态，修改动态，把动态喂给DeepSeek，根据作者查看动态。这些都是基础功能，故不需要单独写注释文档</h6>
+     * @since 2026/10/1
+     * @author Conan Doyle
+     * @param id
+     * @param content
+     * @param createTime
+     * @return 查看动态
+     */
+
+
+    public List<Map<String,Object>> selectDynamic(String id, String content, LocalDateTime createTime){
         return dynamicMapper.selectDynamic(id, content, createTime);
     }
     public Map<String,Object> writeDynamic(String content,String id,String userId){
@@ -50,6 +66,46 @@ public class DynamicService {
     }
     public long countDynamic(String userId){
         return dynamicMapper.countDynamicByUser(userId);
+    }
+
+    //动态 @ 他人：非好友也能 @，被艾特者拉黑了发布者就静默跳过（不是整条失败）
+    //targetUserIds 用逗号分隔传进来；同一个人重复 @ 由 INSERT IGNORE + 主键兜底
+    public Map<String,Object> atUsers(String myid, String fromUserId, String targetUserIds){
+        Map<String,Object> res = new LinkedHashMap<>();
+        if(myid == null || myid.isBlank() || fromUserId == null || fromUserId.isBlank()){
+            res.put("success", false);
+            res.put("message", "缺少动态 ID 或用户 ID");
+            return res;
+        }
+        if(dynamicMapper.countOwnDynamic(myid, fromUserId) == 0){
+            res.put("success", false);
+            res.put("message", "只能 @ 自己发布的动态");
+            return res;
+        }
+        List<String> ok = new ArrayList<>();
+        List<String> skipped = new ArrayList<>();
+        if(targetUserIds != null){
+            for(String raw : targetUserIds.split("[,\\s]+")){
+                String t = raw == null ? "" : raw.trim();
+                if(t.isEmpty() || t.equals(fromUserId)) continue;      // 自己 @ 自己没意义
+                if(dynamicMapper.countBlockedByTarget(fromUserId, t) > 0){
+                    skipped.add(t);                                    // 被对方拉黑了，跳过
+                    continue;
+                }
+                dynamicMapper.insertMention(myid, fromUserId, t);
+                ok.add(t);
+            }
+        }
+        res.put("success", true);
+        res.put("message", ok.isEmpty() ? "没有可 @ 的人" : "已 @ " + ok.size() + " 人");
+        res.put("data", dynamicMapper.selectMentions(myid));
+        res.put("skipped", skipped);                                   // 被拉黑跳过的人，前端可提示
+        return res;
+    }
+
+    //这条动态 @ 了谁
+    public List<Map<String,Object>> listMentions(String myid){
+        return dynamicMapper.selectMentions(myid);
     }
 
     //把动态评论塞给DeepSeek，主要是动态模块

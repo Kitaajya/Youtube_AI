@@ -48,4 +48,18 @@ public class DynamicController {
     public Result<Long> countDynamic(@RequestParam String userId) {
         return Result.success(dynamicService.countDynamic(userId));
     }
+
+    //动态里 @ 他人：targetUserIds 逗号分隔，可传多个（非好友也能 @，被拉黑的会被跳过）
+    @PostMapping("/dynamic/at")
+    public Result<Map<String,Object>> atUsers(@RequestParam String id,
+                                              @RequestParam String userId,
+                                              @RequestParam(required = false) String targetUserIds) {
+        return Result.success(dynamicService.atUsers(id, userId, targetUserIds));
+    }
+
+    //这条动态 @ 了谁
+    @GetMapping("/dynamic/at/list")
+    public Result<List<Map<String,Object>>> listMentions(@RequestParam String id) {
+        return Result.success(dynamicService.listMentions(id));
+    }
 }
