@@ -187,6 +187,18 @@ public class UserInformationService {
     }
 
     /**
+     * 按 userId 取用户简要资料（频道页标题/头像用）。
+     * 频道页入参只有一个 userId，昵称必须由后端给，不能靠前端猜或 URL 传参，
+     * 否则从 @ 提及、动态卡片进来就只剩一个写死的 "UP主"。
+     */
+    public Result<Map<String, Object>> selectUserInfo(String userId){
+        if (userId == null || userId.isBlank()) return Result.fail("用户 ID 不能为空");
+        Map<String, Object> row = userInformationMapper.selectUserBrief(userId);
+        if (row == null || row.isEmpty()) return Result.fail("用户不存在");
+        return Result.success(row);
+    }
+
+    /**
      *
      * @since  2026/11/06/16:10
      * @author

@@ -17,23 +17,53 @@
     const userId = qs.get('userId') || (me && me.userId);
     if (!userId) { YT.requireLogin('登录后访问你的频道'); return; }
     const isMine = !!me && userId === me.userId;
-    const name = qs.get('name') || (isMine ? (me && me.nickname) : 'UP主');
+    // name 允许被 loadProfileInfo() 校正，所以用 let：
+    // 从 @ 提及 / 动态卡片 / 关注列表点进来时 URL 只有 userId，没有 name，
+    // 旧逻辑直接把别人的昵称写死成 "UP主"，必须按 ID 回后端查一次。
+    let name = qs.get('name') || (isMine ? (me && me.nickname) : '');
 
     const $ = s => document.querySelector(s);
-    $('#ch-name').textContent = name || 'UP主';
+    const pmBtn = $('#ch-pm');
+
+    // 统一的身份渲染：昵称一确定，标题、头像占位字母、私信跳转参数一起刷新。
+    // 单独抽出来是因为昵称有两个来源：URL 的 name（可能没有）和后端 /api/user/info（准）。
+    function paintIdentity(nm) {
+        if (nm) name = nm;
+        $('#ch-name').textContent = name || '加载中…';
+        // 头像位置可能已经由 paintAvatar() 画上了 <img>。
+        // 昵称接口和头像接口是并发请求，谁先回来不确定：这里若无条件写 textContent，
+        // 后到的昵称会把已经渲染好的头像图片整个冲掉，只剩一个首字母占位。
+        const av = $('#ch-av');
+        if (av && !av.querySelector('img')) {
+            av.textContent = String(name || userId).slice(0, 1).toUpperCase();
+        }
+        document.title = (name || '频道') + ' - YouTube';
+        if (pmBtn) pmBtn.href = 'message.html?peer=' + encodeURIComponent(userId) + '&name=' + encodeURIComponent(name || '');
+    }
+
     $('#ch-id').textContent = '@' + userId;
-    $('#ch-av').textContent = String(name || userId).slice(0, 1).toUpperCase();
-    document.title = (name || '频道') + ' - YouTube';
+    paintIdentity(name);
+
     // 如果不是自己，显示私信按钮
     if (!isMine) {
-        const pmBtn = $('#ch-pm');
-        if (pmBtn) {
-            pmBtn.style.display = '';
-            pmBtn.onclick = (e) => {
-                e.preventDefault();
-                // 跳转到私信页，并带上对方的 userId 和昵称
-                location.href = 'message.html?peer=' + encodeURIComponent(userId) + '&name=' + encodeURIComponent(name);
-            };
+        if (pmBtn) pmBtn.style.display = '';
+    }
+
+    // 按 userId 回后端取真实昵称。
+    // 从 @ 提及、动态卡片、关注列表点进来时 URL 只有 userId，没有 name，
+    // 旧代码在这里会一直显示写死的 "UP主"；自己频道也查一次，防止本地缓存的旧昵称残留。
+    async function loadProfileInfo() {
+        try {
+            const r = await YT.api.get('/api/user/info', { userId });
+            const d = r && r.data ? r.data : null;
+            const nm = d ? YT.pick(d, 'nickname') : '';
+            if (nm) paintIdentity(nm);
+            else if (!name) paintIdentity(userId);
+            // 这个接口本来就带 avatar，顺手画掉，少一次对 select/avatar 的依赖
+            const av = d ? YT.pick(d, 'avatar') : '';
+            if (av) paintAvatar(av);
+        } catch (e) {
+            if (!name) paintIdentity(userId);
         }
     }
     // ---------- 标签栏：首页 / 视频 / 收藏夹 / 关注与粉丝 ----------
@@ -293,6 +323,10 @@
     if (isMine) {
         const fileIn = $('#avatar-input');
 
+        // 只有自己的频道才提示"点击更换头像"，看别人的频道点头像不该有上传行为
+        avEl.style.cursor = 'pointer';
+        avEl.title = '点击更换头像';
+
         // 点击头像触发文件选择
         avEl.onclick = () => fileIn.click();
 
@@ -338,6 +372,7 @@
     // 页面加载时以后端为准读一次头像（自己的：换浏览器/清缓存后依然显示；
     // 别人的：直接显示对方头像，而不只是首字母）
     loadAvatar();
+    loadProfileInfo();
     // --------------------------------
 
     // ---------- 视频 ----------

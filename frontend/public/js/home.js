@@ -486,6 +486,89 @@ document.addEventListener('DOMContentLoaded', () => {
     const drag = YT.makeDraggable
         ? YT.makeDraggable(toggleBtn, { storageKey: 'yt_ai_fab_pos', panel }) : null;
 
+    // ---------- 面板尺寸 ----------
+    // 两种调整方式：
+    //   1. 面板右下角直接用浏览器原生的 resize 把手拖（CSS 里 resize: both）
+    //   2. 双击标题栏，在「默认 380×600」和「大窗」之间切换 —— 手柄太小不好找，
+    //      这一步是给"我就想看长代码"的人留的快捷方式
+    // 尺寸记在 localStorage，下次打开保持。
+    (function initPanelResize() {
+        const header = document.getElementById('ai-header');
+        const SIZE_KEY = 'yt_ai_panel_size';
+        const DEF = { w: 380, h: 600 };
+        const MIN_W = 320, MIN_H = 300;
+
+        const clampW = w => Math.max(MIN_W, Math.min(Math.round(window.innerWidth * 0.94), w));
+        const clampH = h => Math.max(MIN_H, Math.min(Math.round(window.innerHeight * 0.9), h));
+
+        function apply(w, h) {
+            panel.style.width = clampW(w) + 'px';
+            panel.style.height = clampH(h) + 'px';
+        }
+
+        function bigSize() {
+            return {
+                w: Math.round(Math.min(window.innerWidth * 0.72, 760)),
+                h: Math.round(window.innerHeight * 0.82),
+            };
+        }
+
+        function isBig() {
+            if (panel.classList.contains('ai-max')) return true;
+            const b = bigSize();
+            // 容差 24px，避免拖过一点点就判定不是"大窗"
+            return Math.abs(panel.offsetWidth - clampW(b.w)) < 24 && Math.abs(panel.offsetHeight - clampH(b.h)) < 24;
+        }
+
+        function setBig(on) {
+            panel.classList.toggle('ai-max', on);
+            if (on) {
+                const b = bigSize();
+                panel.style.width = clampW(b.w) + 'px';
+                panel.style.height = clampH(b.h) + 'px';
+            } else {
+                panel.style.width = DEF.w + 'px';
+                panel.style.height = DEF.h + 'px';
+            }
+            save();
+        }
+
+        function save() {
+            try {
+                localStorage.setItem(SIZE_KEY, JSON.stringify({ w: panel.offsetWidth, h: panel.offsetHeight }));
+            } catch (e) { /* 隐私模式忽略 */ }
+        }
+
+        // 恢复上次尺寸
+        try {
+            const s = JSON.parse(localStorage.getItem(SIZE_KEY) || 'null');
+            if (s && s.w && s.h) apply(s.w, s.h);
+        } catch (e) { /* 记录坏了就用默认值 */ }
+
+        // 双击标题栏放大 / 还原（点关闭按钮不算）
+        if (header) {
+            header.addEventListener('dblclick', e => {
+                if (e.target.closest('#ai-close-btn')) return;
+                setBig(!isBig());
+            });
+        }
+
+        // 用户拖动原生把手时不会有事件，用 ResizeObserver 记录最终尺寸
+        if (window.ResizeObserver) {
+            let t = 0;
+            new ResizeObserver(() => {
+                clearTimeout(t);
+                t = setTimeout(save, 350);
+            }).observe(panel);
+        }
+
+        // 窗口缩小后把面板夹回视口内
+        window.addEventListener('resize', () => {
+            apply(panel.offsetWidth, panel.offsetHeight);
+            if (panel.classList.contains('ai-max')) setBig(true);
+        });
+    })();
+
     const STORAGE_KEY = 'yt_ai_chat_history';
 
     // 🟢 1. 从 sessionStorage 加载历史记录
@@ -509,7 +592,10 @@ document.addEventListener('DOMContentLoaded', () => {
             const msgs = [];
             container.querySelectorAll('.ai-message').forEach(node => {
                 const role = node.querySelector('.role').innerText;
-                const content = node.querySelector('.content').innerText;
+                const cEl = node.querySelector('.content');
+                // 渲染成 HTML 之后 innerText 会丢掉代码缩进、公式也会变成乱码，
+                // 所以优先读原始文本（dataset.raw）
+                const content = cEl.dataset.raw != null ? cEl.dataset.raw : cEl.innerText;
                 // 忽略“思考中...”这种临时状态
                 if (content !== '思考中...') {
                     msgs.push({ role, content });
@@ -517,6 +603,14 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             sessionStorage.setItem(STORAGE_KEY, JSON.stringify(msgs));
         } catch (e) { console.warn('保存聊天记录失败', e); }
+    }
+
+    // 把一段原始文本渲染成富文本（代码块 / 行内代码 / 公式），并记住原文
+    function setRich(el, raw) {
+        const text = raw == null ? '' : String(raw);
+        el.dataset.raw = text;
+        el.style.whiteSpace = 'normal';   // 渲染后靠 <br> 换行，不能再叠 pre-wrap
+        el.innerHTML = YT.renderRich(text);
     }
 
     // 渲染单条消息 DOM
@@ -530,7 +624,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const contentDiv = document.createElement('div');
         contentDiv.className = 'content';
-        contentDiv.innerText = text;
+        setRich(contentDiv, text);
 
         msgDiv.appendChild(roleDiv);
         msgDiv.appendChild(contentDiv);
@@ -586,7 +680,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const banRes = await fetch(`/api/deepseek/analyze/banned/words?question=${encodeURIComponent(question)}`, { method: 'POST' });
             if (banRes.ok && await banRes.json() === true) {
-                aiContentDiv.innerText = '我无法回答此内容！';
+                setRich(aiContentDiv, '我无法回答此内容！');
                 container.scrollTop = container.scrollHeight;
                 sendBtn.disabled = false;
                 input.focus();
@@ -620,6 +714,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const reader = response.body.getReader();
             const decoder = new TextDecoder('utf-8');
             let isFirstChunk = true;
+            let raw = '';
 
             while (true) {
                 const { done, value } = await reader.read();
@@ -627,14 +722,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 const chunk = decoder.decode(value, { stream: true });
                 if (isFirstChunk) {
-                    aiContentDiv.innerText = '';
+                    aiContentDiv.style.whiteSpace = 'pre-wrap';
+                    aiContentDiv.textContent = '';
                     isFirstChunk = false;
                 }
-                aiContentDiv.innerText += chunk;
+                raw += chunk;
+                // 流式阶段先按纯文本滚：每来一块就重排 KaTeX 会明显卡顿，
+                // 而且一块可能把 ``` 围栏切成两半，渲染出来是错的。收完再排版。
+                aiContentDiv.textContent = raw;
                 container.scrollTop = container.scrollHeight;
             }
+
+            setRich(aiContentDiv, raw.trim() ? raw : '（没有收到回复内容）');
+            container.scrollTop = container.scrollHeight;
         } catch (error) {
-            aiContentDiv.innerText = '哎呀，出错了：' + error.message;
+            setRich(aiContentDiv, '哎呀，出错了：' + error.message);
         } finally {
             sendBtn.disabled = false;
             input.focus();

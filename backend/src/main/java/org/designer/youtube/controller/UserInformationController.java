@@ -178,6 +178,15 @@ public class UserInformationController {
         return userInformationService.searchUsers(keyword);
     }
 
+    /**
+     * 按 userId 取用户简要资料（昵称、头像）。
+     * 频道页、私信页都只带 userId，昵称不能依赖 URL 的 name 参数。
+     */
+    @GetMapping("/info")
+    public Result<Map<String, Object>> userInfo(@RequestParam String userId) {
+        return userInformationService.selectUserInfo(userId);
+    }
+
 
     /**
      * @author Conan Doyle

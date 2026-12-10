@@ -152,6 +152,18 @@ public interface UserInformationMapper {
     List<Map<String, Object>> searchUsers(@Param("keyword") String keyword);
 
     /**
+     * 按 userId 精确取一条用户简要资料。
+     * 频道页（profile.html?userId=xxx）只拿到 ID、没有昵称，
+     * 之前只能退化成硬编码的 "UP主"，这里让页面按 ID 反查真实昵称/头像。
+     */
+    @Select("""
+    SELECT user_id AS userId, nickname, username, avatar
+    FROM user_information
+    WHERE user_id = #{userId}
+    """)
+    Map<String, Object> selectUserBrief(@Param("userId") String userId);
+
+    /**
      * @since 2026/11/06/16:10
      * @author Conan Doyle
      * @功能: 添加视频会员功能，我加入到youtuber的VIP，可以看youtuber的特定视频（VIP视频）

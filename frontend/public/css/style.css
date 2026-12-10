@@ -900,7 +900,28 @@ html.has-sb[data-sb="mini"] body { padding-left: 72px; }
     z-index: 9999;
     overflow: hidden;
     transition: opacity 0.3s, transform 0.3s;
+    /* 右下角可以直接拖拽改变大小（浏览器原生的 resize 把手，比自己画的可靠）；
+     * resize 只认 overflow != visible 的块，这里 overflow:hidden 满足条件。
+     * 另外双击标题栏可以在「默认」和「大窗」之间切换（见 home.js）。 */
+    resize: both;
+    min-width: 320px;
+    min-height: 300px;
+    max-width: 94vw;
+    max-height: 90vh;
 }
+/* 面板最大化时不再保留 resize 把手，避免和全屏冲突 */
+#ai-chat-panel.ai-max { resize: none; }
+
+/* 提示用户这里可以双击放大 */
+.ai-header { cursor: default; }
+.ai-header .ai-max-hint {
+    margin-left: 8px;
+    font-size: 11px;
+    font-weight: 400;
+    color: var(--text-tertiary);
+    opacity: .75;
+}
+.ai-header:hover .ai-max-hint { opacity: 1; }
 #ai-chat-panel.hidden {
     opacity: 0;
     pointer-events: none;
@@ -1006,6 +1027,73 @@ html.has-sb[data-sb="mini"] body { padding-left: 72px; }
 }
 #ai-send-btn:hover { background-color: var(--link-hover); }
 #ai-send-btn:disabled { background-color: var(--surface-3); cursor: not-allowed; color: var(--text-tertiary); }
+
+/* ---------- AI 回复富文本：代码块 / 行内代码 / 数学公式 ----------
+ * 代码块统一用深色（GitHub dark 配色），亮色主题下也是这个观感，
+ * 和正文的浅色气泡形成层次；正文仍走 --text-primary。
+ */
+.ai-code-block {
+    margin: 8px 0;
+    border: 1px solid #30363d;
+    border-radius: 8px;
+    background: #0d1117;
+    overflow: hidden;
+}
+.ai-code-lang {
+    padding: 5px 10px;
+    font-family: Consolas, "Cascadia Mono", "Courier New", monospace;
+    font-size: 11px;
+    line-height: 1.4;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #8b949e;
+    background: #161b22;
+    border-bottom: 1px solid #30363d;
+}
+.ai-code-block pre {
+    margin: 0;
+    padding: 10px 12px;
+    overflow-x: auto;
+}
+.ai-code-block code {
+    font-family: Consolas, "Cascadia Mono", "Courier New", "Microsoft YaHei", monospace;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: #e6edf3;
+    white-space: pre;
+    tab-size: 4;
+}
+.ai-inline {
+    font-family: Consolas, "Cascadia Mono", "Courier New", "Microsoft YaHei", monospace;
+    font-size: .92em;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: var(--surface-3);
+    color: var(--text-primary);
+}
+/* KaTeX 没加载到时的降级：至少用系统数学字体，别退回正文字体 */
+.ai-math-fallback {
+    font-family: "Cambria Math", "Latin Modern Math", "STIX Two Math", "Times New Roman", serif;
+    font-style: italic;
+}
+.ai-math { font-size: 1.02em; }
+.ai-math-block {
+    display: block;
+    margin: 8px 0;
+    text-align: center;
+    overflow-x: auto;
+    overflow-y: hidden;
+}
+.ai-message .katex { color: var(--text-primary); }
+.ai-message .katex-display { margin: .4em 0; }
+
+/* markdown 的 **加粗** 和小标题：模型很爱用，之前星号会原样显示 */
+.ai-message strong { font-weight: 700; color: var(--text-primary); }
+.ai-h { display: block; font-weight: 700; color: var(--text-primary); margin: 6px 0 2px; }
+.ai-h1 { font-size: 16px; }
+.ai-h2 { font-size: 15px; }
+.ai-h3 { font-size: 14.5px; }
+.ai-h4 { font-size: 14px; opacity: .9; }
 
 /* ===== 视频评论表情（watch / shorts 共用） ===== */
 .cmt-emoji-box { margin-top: 6px; }

@@ -96,6 +96,63 @@ const YT = (() => {
     function esc(s) {
         return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
+
+    /* ===== AI 回复富文本：围栏代码块 / 行内代码 / 数学公式 =====
+     * 大模型返回的是 markdown 风格纯文本。之前直接 innerText 塞进去，结果
+     * ```cpp 围栏、反引号、$...$ 全都原样暴露，代码挤在正文字体里，公式也没有数学排版。
+     * 这里只做够用的子集，不引第三方 markdown 库：
+     *   ```lang ... ``` → 等宽代码块（Consolas）
+     *   `x`             → 行内等宽
+     *   $$...$$ \[...\] → KaTeX 独立公式（没加载到 KaTeX 时退化成数学字体）
+     *   $...$  \(...\)  → KaTeX 行内公式
+     * 其余文本一律 esc 后按原样保留换行。
+     */
+    const RICH_RE = /```([\w+#.\-]*)[ \t]*\r?\n?([\s\S]*?)```|`([^`\n]+)`|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\$([^\n$]+?)\$|\\\(([\s\S]+?)\\\)/g;
+
+    function mathHtml(tex, display) {
+        const t = String(tex || '').trim();
+        if (window.katex && t) {
+            try {
+                return `<span class="ai-math${display ? ' ai-math-block' : ''}">`
+                    + window.katex.renderToString(t, { displayMode: !!display, throwOnError: false, strict: 'ignore' })
+                    + '</span>';
+            } catch (e) { /* 公式写坏了就走下面的降级分支，别让整条回复炸掉 */ }
+        }
+        return `<span class="ai-math-fallback${display ? ' ai-math-block' : ''}">${esc(t)}</span>`;
+    }
+
+    function codeHtml(code, lang) {
+        const head = lang ? `<div class="ai-code-lang">${esc(lang)}</div>` : '';
+        return `<div class="ai-code-block">${head}<pre><code>${esc(String(code).replace(/\s+$/, ''))}</code></pre></div>`;
+    }
+
+    function renderRich(raw) {
+        const text = raw == null ? '' : String(raw);
+        let out = '', last = 0, m;
+        RICH_RE.lastIndex = 0;
+        const pushText = t => {
+            if (!t) return;
+            let s = esc(t);
+            // **加粗**：模型说明代码时几乎必用，之前星号会原样显示出来
+            s = s.replace(/\*\*([^*\n]+?)\*\*/g, '<strong>$1</strong>');
+            // # ~ #### 小标题，收成独立一行
+            s = s.replace(/(^|\n)[ \t]*(#{1,4})[ \t]+([^\n]+)/g,
+                (mt, p, hashes, txt) => `${p}<span class="ai-h ai-h${hashes.length}">${txt}</span>`);
+            out += s.replace(/\n/g, '<br>');
+        };
+        while ((m = RICH_RE.exec(text)) !== null) {
+            pushText(text.slice(last, m.index));
+            last = RICH_RE.lastIndex;
+            if (m[2] !== undefined) out += codeHtml(m[2], m[1]);
+            else if (m[3] !== undefined) out += `<code class="ai-inline">${esc(m[3])}</code>`;
+            else {
+                const tex = m[4] !== undefined ? m[4] : m[5] !== undefined ? m[5] : m[6] !== undefined ? m[6] : m[7];
+                out += mathHtml(tex, m[4] !== undefined || m[5] !== undefined);
+            }
+        }
+        pushText(text.slice(last));
+        return out;
+    }
     // Map 返回的列名可能是下划线或驼峰（取决于 MyBatis 配置），统一归一化后取值
     function norm(k) {
         return String(k).replace(/_([a-z0-9])/g, (m, c) => c.toUpperCase()).toLowerCase();
@@ -1310,7 +1367,7 @@ const YT = (() => {
 
     return { api, randId, user, requireLogin, logout, esc, pick, mediaUrl, thumb, timeAgo, fmtNum,
         fmtFull, toast, safeFrom, currentPath, FROM_KEY, IC, todayMD, isBirthdayToday, birthdayOf,
-        avatarHtml, myAvatar, refreshMyAvatar, commentEmoji,
+        avatarHtml, myAvatar, refreshMyAvatar, commentEmoji, renderRich,
         markSearchable, makeDraggable, isPrivateVideo, markPrivateVideo };})();
 //截止2026/10/16/8:34，我已经修复了通知红点bug，以上的红点bug注释作废
 //2026/10/21/14:48 修复通知图标丢失及文字重复问题
