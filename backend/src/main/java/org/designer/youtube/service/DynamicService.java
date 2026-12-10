@@ -38,9 +38,22 @@ public class DynamicService {
         if(k==0) return Map.of("success",false,"message","修改动态失败！");
         return Map.of("success",true,"message","成功");
     }
+    //动态列表：userId 为空就是全站动态流，否则只看这个人的动态
+    public List<Map<String,Object>> listDynamic(String userId, int page, int size){
+        int s = Math.min(Math.max(size, 1), 50);
+        int p = Math.max(page, 1);
+        int offset = (p - 1) * s;
+        if(userId == null || userId.isBlank()){
+            return dynamicMapper.selectDynamicFeed(s, offset);
+        }
+        return dynamicMapper.selectDynamicByUser(userId, s, offset);
+    }
+    public long countDynamic(String userId){
+        return dynamicMapper.countDynamicByUser(userId);
+    }
+
     //把动态评论塞给DeepSeek，主要是动态模块
-    public Flux<String> getCommentsForDeepSeek(ChatClient client, String question){
-        List<Map<String,Object>> k=dynamicMapper.getDynamicCommentsForDeepSeek();
+    public Flux<String> getCommentsForDeepSeek(ChatClient client, String question){        List<Map<String,Object>> k=dynamicMapper.getDynamicCommentsForDeepSeek();
         StringBuilder sb=new StringBuilder();
         if(k==null||k.isEmpty()) sb.append("当前数据库没有任何内容。\n");
         else{

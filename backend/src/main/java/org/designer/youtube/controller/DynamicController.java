@@ -34,4 +34,18 @@ public class DynamicController {
                                                   @RequestParam LocalDateTime createTime){
         return Result.success(dynamicService.editDynamic(newContent, id, createTime));
     }
+
+    //动态流：userId 不传=全站动态，「我的动态」传当前用户
+    @GetMapping("/dynamic/list")
+    public Result<List<Map<String, Object>>> listDynamic(@RequestParam(required = false) String userId,
+                                                         @RequestParam(defaultValue = "1") int page,
+                                                         @RequestParam(defaultValue = "20") int size) {
+        return Result.success(dynamicService.listDynamic(userId, page, size));
+    }
+
+    //某人动态总数（左栏统计）
+    @GetMapping("/dynamic/count")
+    public Result<Long> countDynamic(@RequestParam String userId) {
+        return Result.success(dynamicService.countDynamic(userId));
+    }
 }

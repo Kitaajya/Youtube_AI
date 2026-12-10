@@ -31,4 +31,41 @@ public interface DynamicMapper {
     SELECT * FROM content_comments
     """)
     List<Map<String,Object>> getDynamicCommentsForDeepSeek();
+
+    //按作者翻页列动态（动态页左栏 + 中栏列表用）
+    //create_time 直接格式化成 ISO，前端「修改 / 删除」要把它原样回传，格式不对后端 LocalDateTime 解析不了
+    @Select("""
+    SELECT d.myid, d.user_id, d.content,
+           DATE_FORMAT(d.create_time, '%Y-%m-%dT%H:%i:%s') AS create_time,
+           u.nickname AS nickname, u.avatar AS avatar,
+           (SELECT COUNT(*) FROM content_comments cc WHERE cc.dynamic_id = d.myid) AS comment_count
+    FROM dynamic d
+    LEFT JOIN user_information u ON u.user_id = d.user_id
+    WHERE d.user_id = #{userId}
+    ORDER BY d.create_time DESC
+    LIMIT #{size} OFFSET #{offset}
+    """)
+    List<Map<String,Object>> selectDynamicByUser(@Param("userId") String userId,
+                                                 @Param("size") int size,
+                                                 @Param("offset") int offset);
+
+    //全站动态流（动态页「全部」标签）
+    @Select("""
+    SELECT d.myid, d.user_id, d.content,
+           DATE_FORMAT(d.create_time, '%Y-%m-%dT%H:%i:%s') AS create_time,
+           u.nickname AS nickname, u.avatar AS avatar,
+           (SELECT COUNT(*) FROM content_comments cc WHERE cc.dynamic_id = d.myid) AS comment_count
+    FROM dynamic d
+    LEFT JOIN user_information u ON u.user_id = d.user_id
+    ORDER BY d.create_time DESC
+    LIMIT #{size} OFFSET #{offset}
+    """)
+    List<Map<String,Object>> selectDynamicFeed(@Param("size") int size,
+                                               @Param("offset") int offset);
+
+    //某人发布过多少条动态（左栏统计数字）
+    @Select("""
+    SELECT COUNT(*) FROM dynamic WHERE user_id=#{userId}
+    """)
+    long countDynamicByUser(@Param("userId") String userId);
 }

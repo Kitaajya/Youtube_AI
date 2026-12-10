@@ -762,13 +762,7 @@ html.has-sb[data-sb="mini"] body { padding-left: 72px; }
 .vitem .vi-sub { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
 .vitem .vi-ops { display: flex; gap: 8px; flex-shrink: 0; }
 
-/* ---------- 动态页 ---------- */
-.dyn-list { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
-.dyn-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
-.dyn-item .d-content { font-size: 15px; white-space: pre-wrap; word-break: break-word; }
-.dyn-item .d-meta { font-size: 12px; color: var(--text-tertiary); margin-top: 8px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
-.dyn-item .d-ops { display: flex; gap: 10px; margin-top: 10px; }
-.dyn-item .d-ops span { font-size: 13px; color: var(--link); cursor: pointer; }
+/* ---------- 动态页样式已独立到 css/dynamic.css（B 站式三栏布局） ---------- */
 
 .note {
     background: var(--note-bg); border: 1px solid var(--note-border); border-radius: 8px;

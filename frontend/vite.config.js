@@ -20,6 +20,7 @@ const PAGES = [
     'upload',
     'reports',
     'accounts',
+    'settings',
 ];
 
 const input = Object.fromEntries(
