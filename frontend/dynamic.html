@@ -8,7 +8,7 @@
     <script>(function(){try{var s=localStorage.getItem('yt-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
     <link rel="stylesheet" href="css/dark.css">
     <link rel="stylesheet" href="css/style.css?v=22">
-    <link rel="stylesheet" href="css/dynamic.css?v=1">
+    <link rel="stylesheet" href="css/dynamic.css?v=2">
 </head>
 <body>
     <div id="app-header"></div>
@@ -50,6 +50,8 @@
             <section class="dyn-card dyn-pub">
                 <div class="dyn-pub-topic"><span class="dyn-hash">#</span> 选择话题<span class="dyn-pub-hint">好的标题更容易获得支持</span></div>
                 <textarea id="dyn-content" maxlength="1000" placeholder="有什么想和大家分享的？"></textarea>
+                <!-- @ 好友候选面板：输入 @ 时由 dynamic.js 填充，选中后回填到输入框 -->
+                <div class="dyn-at-panel" id="dyn-at-panel" hidden></div>
                 <div class="dyn-pub-bar">
                     <div class="dyn-pub-tools">
                         <button class="dyn-tool" type="button" data-tool="表情" title="表情">☺</button>
@@ -98,6 +100,6 @@
 
     <script src="js/theme.js?v=1"></script>
     <script src="js/common.js?v=35"></script>
-    <script src="js/dynamic.js?v=7"></script>
+    <script src="js/dynamic.js?v=8"></script>
 </body>
 </html>

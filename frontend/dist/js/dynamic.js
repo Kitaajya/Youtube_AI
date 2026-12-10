@@ -5,6 +5,8 @@
  *   POST /api/dynamic/dynamic/write                   content, id, userId
  *   POST /api/dynamic/dynamic/edit                    newContent, id, createTime
  *   DEL  /api/dynamic/dynamic/delete                  id, createTime
+ *   GET  /api/user/search?keyword=                    @ 好友候选列表
+ *   POST /api/dynamic/dynamic/at                      id, userId, targetUserIds（逗号分隔）
  * 注意：后端改 / 删要求 createTime 与库里完全一致，列表接口已经把时间格式化成
  *      "YYYY-MM-DDTHH:mm:ss"，直接原样回传即可，不要自己再拼格式。
  */
@@ -96,6 +98,40 @@
     }
 
     // ---------- 中栏：动态流 ----------
+    // mentions 后端用 JSON_ARRAYAGG 拼出来，MyBatis 拿到的是字符串，也可能已经是数组
+    function parseMentions(v) {
+        if (!v) return [];
+        if (Array.isArray(v)) return v;
+        try { const a = JSON.parse(v); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+    }
+
+    function escRe(s) {
+        return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    }
+
+    // 正文先整体转义，再把「@昵称」替换成可点链接。
+    // 只认后端真实存在的那几条 mention：昵称可以重名，光按昵称拼 URL 会点错人。
+    function contentHtml(d) {
+        const html = YT.esc(YT.pick(d, 'content'));
+        const list = parseMentions(YT.pick(d, 'mentions'));
+        const map = new Map();                     // 转义后的昵称 -> { nm, uid }
+        list.forEach(m => {
+            const nm = String((m && m.nickname) || '').trim();
+            const uid = String((m && (m.userId || m.user_id)) || '');
+            if (nm && uid) map.set(YT.esc(nm), { nm: nm, uid: uid });
+        });
+        if (!map.size) return html;
+        // 长昵称优先，「张三丰」不能被「张三」先吃掉
+        const names = [...map.keys()].sort((a, b) => b.length - a.length);
+        // 前面必须是行首或分隔符，避免把邮箱 a@b.com 也当成艾特
+        const re = new RegExp('(^|[\\s，。！？、,.!?:：;；()（）\\[\\]])@(' + names.map(escRe).join('|') + ')', 'g');
+        return html.replace(re, (all, pre, name) => {
+            const hit = map.get(name);
+            if (!hit) return all;
+            return pre + `<a class="dyn-at" href="profile.html?userId=${encodeURIComponent(hit.uid)}" title="查看 ${YT.esc(hit.nm)} 的频道">@${name}</a>`;
+        });
+    }
+
     function cardEl(d) {
         const uid = String(YT.pick(d, 'user_id'));
         const mine = uid === me.userId;
@@ -118,7 +154,7 @@
                     </div>
                 </div>` : ''}
             </header>
-            <div class="dyn-content">${YT.esc(YT.pick(d, 'content'))}</div>
+            <div class="dyn-content">${contentHtml(d)}</div>
             <footer class="dyn-ops">
                 <button class="dyn-op" type="button" data-act="share">
                     <svg class="ico" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10a4 4 0 0 1 0 8H9"/><path d="m7 4-3 3 3 3"/><path d="M20 17H10a4 4 0 0 1 0-8h5"/><path d="m17 20 3-3-3-3"/></svg>
@@ -206,13 +242,149 @@
         tip.className = 'dyn-pub-tip on' + (ok ? ' ok' : '');
     }
 
+    // ---------- @ 好友：候选面板 ----------
+    // 后端：GET /api/user/search?keyword=   按昵称/用户名模糊搜，最多 10 条
+    //       POST /api/dynamic/dynamic/at    发布成功后把选中的 userId 批量写进 dynamic_mention
+    // 只记「昵称 → userId」不够准（昵称可重名），所以选中时按 userId 记，发布前再用
+    // 正文里是否还留着「@昵称」做一次过滤：用户把 @ 删了就不该算数。
+    const atPanel = $('#dyn-at-panel');
+    const atPicked = new Map();          // 昵称 -> userId
+    const atState = { open: false, items: [], active: 0, range: null, seq: 0 };
+    let atTimer = null;
+
+    function closeAt() {
+        atTimer && clearTimeout(atTimer);
+        atState.open = false;
+        atState.items = [];
+        atState.range = null;
+        atState.seq++;
+        atPanel.hidden = true;
+        atPanel.innerHTML = '';
+    }
+
+    function paintAtPanel() {
+        if (!atState.items.length) return closeAt();
+        atPanel.hidden = false;
+        atPanel.innerHTML = atState.items.map((u, i) => {
+            const nm = String(YT.pick(u, 'nickname') || YT.pick(u, 'username') || u.userId || '');
+            return `<button class="dyn-at-item${i === atState.active ? ' on' : ''}" type="button" data-i="${i}">
+                ${YT.avatarHtml(nm, YT.pick(u, 'avatar'), 'dyn-at-avatar')}
+                <span class="dyn-at-name">${YT.esc(nm)}</span>
+                <span class="dyn-at-id">${YT.esc(String(u.userId || ''))}</span>
+            </button>`;
+        }).join('');
+        atState.open = true;
+    }
+
+    async function searchAt(kw, range) {
+        const seq = ++atState.seq;
+        try {
+            const r = await YT.api.get('/api/user/search', { keyword: kw || '' });
+            if (seq !== atState.seq) return;              // 只认最后一次输入的结果
+            const rows = (r && Array.isArray(r.data)) ? r.data : [];
+            atState.items = rows.filter(u => String(u.userId) !== me.userId).slice(0, 8);
+            atState.active = 0;
+            atState.range = range;
+            paintAtPanel();
+        } catch (e) {
+            closeAt();
+        }
+    }
+
+    // 光标前的 @ 片段：@xxx，xxx 不含空白和 @
+    function caretMention() {
+        const pos = ta.selectionStart;
+        if (pos == null) return null;
+        const m = ta.value.slice(0, pos).match(/@([^\s@]{0,20})$/);
+        if (!m) return null;
+        return { start: pos - m[0].length, end: pos, kw: m[1] };
+    }
+
+    function insertMention(u) {
+        const nm = String(YT.pick(u, 'nickname') || YT.pick(u, 'username') || u.userId || '');
+        if (!nm) return closeAt();
+        const r = atState.range || { start: ta.selectionStart, end: ta.selectionStart };
+        const text = '@' + nm + ' ';
+        ta.value = ta.value.slice(0, r.start) + text + ta.value.slice(r.end);
+        const caret = r.start + text.length;
+        ta.selectionStart = ta.selectionEnd = caret;
+        atPicked.set(nm, String(u.userId || ''));
+        closeAt();
+        counter.textContent = ta.value.length + '/1000';
+        ta.focus();
+    }
+
+    atPanel.addEventListener('mousedown', e => {
+        // 用 mousedown 而不是 click：textarea 失焦会先触发 blur，click 可能已经晚了一步
+        e.preventDefault();
+        const btn = e.target.closest('.dyn-at-item');
+        if (!btn) return;
+        const u = atState.items[Number(btn.dataset.i)];
+        if (u) insertMention(u);
+    });
+
     ta.addEventListener('input', () => {
         counter.textContent = ta.value.length + '/1000';
+        const q = caretMention();
+        if (!q) return closeAt();
+        clearTimeout(atTimer);
+        atTimer = setTimeout(() => searchAt(q.kw, { start: q.start, end: q.end }), 180);
+    });
+
+    ta.addEventListener('keydown', e => {
+        if (!atState.open) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            const n = atState.items.length;
+            atState.active = (atState.active + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+            paintAtPanel();
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            insertMention(atState.items[atState.active]);
+        } else if (e.key === 'Escape') {
+            e.preventDefault();
+            closeAt();
+        }
+    });
+
+    document.addEventListener('click', e => {
+        if (!atState.open) return;
+        if (e.target.closest('.dyn-at-panel') || e.target === ta) return;
+        closeAt();
     });
 
     document.querySelectorAll('.dyn-tool').forEach(b => {
-        b.addEventListener('click', () => YT.toast(b.dataset.tool + '功能暂未开放'));
+        b.addEventListener('click', () => {
+            if (b.dataset.tool !== '@好友') return YT.toast(b.dataset.tool + '功能暂未开放');
+            const pos = ta.selectionStart == null ? ta.value.length : ta.selectionStart;
+            const end = ta.selectionEnd == null ? pos : ta.selectionEnd;
+            ta.value = ta.value.slice(0, pos) + '@' + ta.value.slice(end);
+            ta.focus();
+            ta.selectionStart = ta.selectionEnd = pos + 1;
+            counter.textContent = ta.value.length + '/1000';
+            clearTimeout(atTimer);
+            searchAt('', { start: pos, end: pos + 1 });
+        });
     });
+
+    // 发布后同步 @ 关系：正文里还留着「@昵称」的才算数
+    async function syncMentions(dynId, content) {
+        const targets = [];
+        atPicked.forEach((uid, nm) => {
+            if (uid && content.includes('@' + nm)) targets.push(uid);
+        });
+        atPicked.clear();
+        if (!targets.length) return;
+        try {
+            const r = await YT.api.post('/api/dynamic/dynamic/at', {
+                id: dynId, userId: me.userId, targetUserIds: [...new Set(targets)].join(','),
+            });
+            const skipped = (r && r.data && r.data.skipped) || [];
+            if (skipped.length) YT.toast('有 ' + skipped.length + ' 人设置了不接受 @');
+        } catch (e) {
+            YT.toast('@ 提醒没有发出去');
+        }
+    }
 
     $('#dyn-write').addEventListener('click', async () => {
         const content = ta.value.trim();
@@ -220,15 +392,20 @@
         const btn = $('#dyn-write');
         btn.disabled = true;
         try {
+            // ID 先算出来：发布成功后要用同一个 myid 去写 @ 关系
+            const dynId = YT.randId();
             const r = await YT.api.post('/api/dynamic/dynamic/write', {
-                content, id: YT.randId(), userId: me.userId,
+                content, id: dynId, userId: me.userId,
             });
             const data = (r && r.data) || {};
             if (r && r.success && data.success !== false) {
                 ta.value = '';
                 counter.textContent = '0/1000';
                 tip.className = 'dyn-pub-tip';
+                closeAt();
                 YT.toast('发布成功');
+                // 先落 @ 关系再拉列表，卡片渲染时就能拿到 mentions
+                await syncMentions(dynId, content);
                 // 后端用的是服务器时间，重新拉一次第一页，时间与 ID 以库里为准。
                 // 不切标签：留在当前标签（「全部」里新动态也会排在第一位）
                 load(true);

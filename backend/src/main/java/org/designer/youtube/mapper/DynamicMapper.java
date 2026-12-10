@@ -52,11 +52,17 @@ public interface DynamicMapper {
 
     //按作者翻页列动态（动态页左栏 + 中栏列表用）
     //create_time 直接格式化成 ISO，前端「修改 / 删除」要把它原样回传，格式不对后端 LocalDateTime 解析不了
+    //mentions：这条动态 @ 了谁，JSON 数组 [{"userId":..,"nickname":..}]，前端据此把正文里的 @昵称 变成可点链接
+    //（昵称可以重名，所以必须带 userId，不能只按昵称反查）
     @Select("""
     SELECT d.myid, d.user_id, d.content,
            DATE_FORMAT(d.create_time, '%Y-%m-%dT%H:%i:%s') AS create_time,
            u.nickname AS nickname, u.avatar AS avatar,
-           (SELECT COUNT(*) FROM content_comments cc WHERE cc.dynamic_id = d.myid) AS comment_count
+           (SELECT COUNT(*) FROM content_comments cc WHERE cc.dynamic_id = d.myid) AS comment_count,
+           (SELECT JSON_ARRAYAGG(JSON_OBJECT('userId', dm.to_user_id, 'nickname', mu.nickname))
+            FROM dynamic_mention dm
+            LEFT JOIN user_information mu ON mu.user_id = dm.to_user_id
+            WHERE dm.myid = d.myid) AS mentions
     FROM dynamic d
     LEFT JOIN user_information u ON u.user_id = d.user_id
     WHERE d.user_id = #{userId}
@@ -72,7 +78,11 @@ public interface DynamicMapper {
     SELECT d.myid, d.user_id, d.content,
            DATE_FORMAT(d.create_time, '%Y-%m-%dT%H:%i:%s') AS create_time,
            u.nickname AS nickname, u.avatar AS avatar,
-           (SELECT COUNT(*) FROM content_comments cc WHERE cc.dynamic_id = d.myid) AS comment_count
+           (SELECT COUNT(*) FROM content_comments cc WHERE cc.dynamic_id = d.myid) AS comment_count,
+           (SELECT JSON_ARRAYAGG(JSON_OBJECT('userId', dm.to_user_id, 'nickname', mu.nickname))
+            FROM dynamic_mention dm
+            LEFT JOIN user_information mu ON mu.user_id = dm.to_user_id
+            WHERE dm.myid = d.myid) AS mentions
     FROM dynamic d
     LEFT JOIN user_information u ON u.user_id = d.user_id
     ORDER BY d.create_time DESC
