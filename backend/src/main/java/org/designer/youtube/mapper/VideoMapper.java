@@ -7,16 +7,30 @@ import java.util.List;
 import java.util.Map;
 //***********************************************************视频模块***********************************************************
 /**
- * -- 视频（供 VideoMapper 使用）
- * CREATE TABLE IF NOT EXISTS video(
- *     id          BIGINT AUTO_INCREMENT PRIMARY KEY,
- *     user_id     VARCHAR(13) NOT NULL,
- *     title       varchar(200) NOT NULL,
- *     video_path  varchar(500),
- *     view_count  INT NOT NULL DEFAULT 0,
- *     create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
- *     FOREIGN KEY (user_id) REFERENCES user_information(user_id) ON DELETE CASCADE
- * );
+ * -- 视频（供 <code>VideoMapper</code>使用）
+ * <pre>{@code
+ *
+ *     CREATE TABLE IF NOT EXISTS video(
+ *          id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+ *          user_id     VARCHAR(13) NOT NULL,
+ *          title       varchar(200) NOT NULL,
+ *          video_path  varchar(500),
+ *          view_count  INT NOT NULL DEFAULT 0,
+ *          create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+ *          FOREIGN KEY (user_id) REFERENCES user_information(user_id) ON DELETE CASCADE
+ *     );
+ *
+ *}
+ * </pre>
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
  *
  *
  * easy to think it that id is a user number
@@ -168,16 +182,19 @@ public interface VideoMapper {
      * editVideoTitle	        修改自己的视频标题
      * deleteMyVideo	        删除自己的视频
      * **/
-    //按视频 ID 查询单个视频详情（带点赞数与UP主昵称，播放页一次请求拿全）
-   // @Select("""
-   // SELECT v.id, v.user_id, v.title, v.video_path, v.create_time, v.view_count,
-   //        (SELECT COUNT(*) FROM video_like vl WHERE vl.video_id = v.id) AS like_count,
-   //        u.nickname AS uploader, u.avatar AS uploader_avatar
-   // FROM video v
-   // LEFT JOIN user_information u ON v.user_id = u.user_id
-   // WHERE v.id=#{id}
-   // """)
-   // List<Map<String,Object>> selectVideoById(@Param("id")long id);
+   /** 按视频 ID 查询单个视频详情（带点赞数与UP主昵称，播放页一次请求拿全），现在已经弃用并移除。
+    * @deprecated
+    *
+    * **/
+   @Select("""
+   SELECT v.id, v.user_id, v.title, v.video_path, v.create_time, v.view_count,
+          (SELECT COUNT(*) FROM video_like vl WHERE vl.video_id = v.id) AS like_count,
+          u.nickname AS uploader, u.avatar AS uploader_avatar
+   FROM video v
+   LEFT JOIN user_information u ON v.user_id = u.user_id
+   WHERE v.id=#{id}
+   """)
+   List<Map<String,Object>> selectVideoByIdButWasAbandoned(@Param("id")long id);
     @Select("""
     <script>
     SELECT v.id, v.user_id, v.title, v.video_path, v.cover_path, v.create_time, v.view_count, v.is_vip_only, v.is_public,
@@ -237,15 +254,37 @@ public interface VideoMapper {
     //***********************************************************评论区模块***********************************************************
     /**
      * -- 视频评论表
-     * CREATE TABLE IF NOT EXISTS video_comment(
-     *     comment_id  VARCHAR(13) PRIMARY KEY,
-     *     video_id    BIGINT NOT NULL,
-     *     user_id     varchar(13) NOT NULL,
-     *     parent_id   VARCHAR(13) NULL,
-     *     contents    TEXT NOT NULL,
-     *     create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
-     *     FOREIGN KEY (video_id) REFERENCES video(id) ON DELETE CASCADE
-     * );
+     * <pre>{@code
+     *      CREATE TABLE IF NOT EXISTS video_comment(
+     *              comment_id  VARCHAR(13) PRIMARY KEY,
+     *              video_id    BIGINT NOT NULL,
+     *              user_id     varchar(13) NOT NULL,
+     *              parent_id   VARCHAR(13) NULL,
+     *              contents    TEXT NOT NULL,
+     *              create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+     *              FOREIGN KEY (video_id) REFERENCES video(id) ON DELETE CASCADE
+     *      );}
+     *
+     *
+     *
+     *
+     *
+     *
+     *
+     *
+     *
+     *
+     *
+     * </pre>
+     *
+     *
+     *
+     *
+     *
+     *
+     *
+     *
+     *
      *
      *
      *
@@ -267,10 +306,11 @@ public interface VideoMapper {
      *
      */
 
-    //查看此视频的所有评论，根据id（视频id）；关联用户表带出昵称与头像
-    //comment_type / emoji_id / emoji_owner 是表情评论的落库字段；emoji_url 按来源拼好前端可直接用的地址：
-    //  official -> emoji_item.file_name（/emoji 静态目录）；user -> user_emoji.file_name
-    //  （emoji_ 前缀的是上传到 video.storage.dir 的文件，走 /videos/**）
+     //查看此视频的所有评论，根据id（视频id）；关联用户表带出昵称与头像
+     //   comment_type / emoji_id / emoji_owner 是表情评论的落库字段；emoji_url 按来源拼好前端可直接用的地址：
+     //     official -> emoji_item.file_name（/emoji 静态目录）；user -> user_emoji.file_name
+     //     （emoji_ 前缀的是上传到 video.storage.dir 的文件，走 /videos/**）
+     //
     @Select("""
     SELECT vc.comment_id, vc.video_id, vc.user_id, vc.contents, vc.parent_id, vc.create_time,
            vc.comment_type, vc.emoji_id, vc.emoji_owner,
@@ -409,43 +449,47 @@ public interface VideoMapper {
     Long selectViewCount(@Param("id") long id);
     /**
      * 添加收藏功能
-     * 2026/10/13/09:45
+     * @since 2026/10/13/09:45
+     * @author Conan Doyle
      *
-     *
-     -- 为避免出现未知bug，本收藏夹数据库由AI生成
-     -- 1. 收藏夹本体：一人可建多个
-     CREATE TABLE IF NOT EXISTS playlist(
-     playlist_id        VARCHAR(13)  NOT NULL,               -- 收藏夹ID，RandomlyCreateID 13位字符串，前端 randId() 生成
-     user_id            VARCHAR(13)  NOT NULL,               -- 归属人（谁能改名/删除/加视频）
-     name               VARCHAR(100) NOT NULL,               -- 收藏夹名称
-     description        VARCHAR(500) NULL,                   -- 简介，可空
-     is_public          TINYINT(1)   NOT NULL DEFAULT 1,     -- 1=公开（他人可见） 0=仅自己可见
-     create_time        DATETIME     DEFAULT CURRENT_TIMESTAMP,
-     PRIMARY KEY        (playlist_id),
-     UNIQUE KEY uk_playlist_name (user_id, name),     -- 同一人不允许两个同名收藏夹，查询也更友好
-     KEY idx_playlist_user (user_id, create_time),    -- "我的收藏夹列表"按创建时间走索引
-     CONSTRAINT fk_playlist_user FOREIGN KEY (user_id)
-     REFERENCES user_information(user_id) ON DELETE CASCADE
-     ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
+     <div>
 
-     -- 2. 收藏夹内容：一条记录 = 一次收藏（多对多中间表，与 video_like/subscription 同构）
-     CREATE TABLE IF NOT EXISTS playlist_video(
-     playlist_id        VARCHAR(13) NOT NULL,                -- 属于哪个收藏夹
-     video_id           BIGINT      NOT NULL,                -- 收藏了哪条视频（video.id 是 BIGINT，这里必须同为 BIGINT）
-     create_time        DATETIME    DEFAULT CURRENT_TIMESTAMP, -- 收藏时间，支持"最近收藏优先"排序
-     PRIMARY KEY        (playlist_id, video_id),             -- 联合主键 = 同一收藏夹里一个视频只能出现一次
-     KEY idx_pv_video (video_id, playlist_id),        -- 反查"这视频被哪些收藏夹收了"
-     CONSTRAINT fk_pv_playlist FOREIGN KEY (playlist_id)
-     REFERENCES playlist(playlist_id) ON DELETE CASCADE,   -- 删收藏夹，内容跟着没
-     CONSTRAINT fk_pv_video FOREIGN KEY (video_id)
-     REFERENCES video(id) ON DELETE CASCADE                -- 删视频，所有收藏夹里的引用自动清
-     ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
-     *
+        <h3>1. 收藏夹本体：一人可建多个</h3>
+        <pre>{@code
+        CREATE TABLE IF NOT EXISTS playlist(
+               playlist_id  VARCHAR(13)  NOT NULL,               -- 收藏夹ID，RandomlyCreateID 13位字符串，前端 randId() 生成
+               user_id      VARCHAR(13)  NOT NULL,               -- 归属人（谁能改名/删除/加视频）
+               name         VARCHAR(100) NOT NULL,               -- 收藏夹名称
+               description  VARCHAR(500) NULL,                   -- 简介，可空
+               is_public    TINYINT(1)   NOT NULL DEFAULT 1,     -- 1=公开（他人可见） 0=仅自己可见
+               create_time  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+               PRIMARY KEY  (playlist_id),
+               UNIQUE KEY uk_playlist_name (user_id, name),     -- 同一人不允许两个同名收藏夹，查询也更友好
+               KEY idx_playlist_user (user_id, create_time),    -- "我的收藏夹列表"按创建时间走索引
+               CONSTRAINT fk_playlist_user FOREIGN KEY (user_id)
+               REFERENCES user_information(user_id) ON DELETE CASCADE
+        ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
+        }</pre>
+        <h3>2. 收藏夹内容：一条记录 = 一次收藏（多对多中间表，与 <code>video_like</code>/<code>subscription</code> 同构）</h3>
+        <pre>{@code
+        CREATE TABLE IF NOT EXISTS playlist_video(
+               playlist_id        VARCHAR(13) NOT NULL,                -- 属于哪个收藏夹
+               video_id           BIGINT      NOT NULL,                -- 收藏了哪条视频（video.id 是 BIGINT，这里必须同为 BIGINT）
+               create_time        DATETIME    DEFAULT CURRENT_TIMESTAMP, -- 收藏时间，支持"最近收藏优先"排序
+               PRIMARY KEY        (playlist_id, video_id),             -- 联合主键 = 同一收藏夹里一个视频只能出现一次
+               KEY idx_pv_video (video_id, playlist_id),        -- 反查"这视频被哪些收藏夹收了"
+               CONSTRAINT fk_pv_playlist FOREIGN KEY (playlist_id)
+               REFERENCES playlist(playlist_id) ON DELETE CASCADE,   -- 删收藏夹，内容跟着没
+               CONSTRAINT fk_pv_video FOREIGN KEY (video_id)
+               REFERENCES video(id) ON DELETE CASCADE                -- 删视频，所有收藏夹里的引用自动清
+               ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
+        }</pre>
+    </div>
      *
      *
      *
      * **/
-    ////建立收藏夹，不是把视频放进收藏夹里，因为收藏夹还没创建呢！
+    //建立收藏夹，不是把视频放进收藏夹里，因为收藏夹还没创建呢！
     @Insert("""
     INSERT INTO playlist(playlist_id,user_id,name,description,is_public) values
                 (#{pList},#{userId},#{name},#{description},#{isPublic})
@@ -636,13 +680,12 @@ public interface VideoMapper {
     int insertHistory(@Param("userId") String userId,@Param("videoId") long videoId);
 
 
-    /************************************************设计短视频模块***********************************************************/
+
     /**
      *
      * @since 2026/10/17/10:02
-     *
-     *
-     *
+     * @author Conan Doyle
+     * <h1>短视频设计</h1>
      *
      *
      *
@@ -755,9 +798,9 @@ public interface VideoMapper {
     """)
     List<String> findHitWordsByContent(@Param("content") String content);
     /**
-     * 2026/10/28/22:58
-     *
-     * 添加AI自动删除违规评论的功能，封装亮点
+     * @since 2026/10/28/22:58
+     * @author Conan Doyle
+     * @功能: 添加AI自动删除违规评论的功能，封装亮点。
      *
      *在controller层调用DeepSeek删除
      *
@@ -979,16 +1022,17 @@ public interface VideoMapper {
      * @since 2026/11/09/13:30
      * @author Conan Doyle
      *
-     * @说明: DeepSeek审核被举报的评论，浏览举报表并做出判断。利用以下两个接口：
+     * @说明: DeepSeek审核被举报的评论，浏览举报表并做出判断。利用以上两个接口。
      * @apiNote
      * <div> <code>getCommentsId()</code>:只拿待审的评论 ID（去重）</div>
-     * <div> <code>getCommentForAudit(String commentId)</code>:利用Mapper 1返回的comment_id查询comment_id对应的功能</div>
+     * <div> <code>getCommentForAudit(String commentId)</code>:利用Mapper 1
+     * 返回的<code>comment_id</code>查询<code>comment_id</code>对应的功能</div>
      * @return
      * <div>
-     *     <code>getCommentsId()</code>->comment_id
+     *     <code>getCommentsId()</code>-><code>comment_id</code>
      * </div>
      * <div>
-     *     <code>getCommentForAudit(String commentId)</code>->comment's content
+     *     <code>getCommentForAudit(String commentId)</code>-><code>comment's content</code>
      * </div>
      *
      *
@@ -1071,7 +1115,7 @@ public interface VideoMapper {
      *   <li>{@code emoji_owner}：{@code official}=官方库 {@code emoji_item}，
      *       {@code user}=用户库 {@code user_emoji}，决定 {@code emoji_id} 去哪张表查，
      *       <b>不是</b>表情归属者的 userId；</li>
-     *   <li>{@code contents} 为 NOT NULL，纯表情评论传空串 {@code ""}；</li>
+     *   <li>{@code contents} 为 <code>NOT NULL</code>，纯表情评论传空串 {@code ""}；</li>
      *   <li>{@code parent_id} 有外键，一级评论必须传 {@code null}，不能传空串。</li>
      * </ul>
      *
