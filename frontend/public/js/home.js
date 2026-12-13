@@ -121,7 +121,10 @@
                 b.classList.add('active');
                 if (label === '🔥 热榜') { hidePanels(); loadHotVideos(); return; }
                 if (label === 'Shorts') { hidePanels(); loadShortsToGrid(); return; }
-                if (label === '未观看') { YT.toast(u ? '未观看筛选开发中' : '登录后可按观看记录筛选'); return; }
+                if (label === '未观看') {
+                    if (!u) { YT.toast('登录后才能按观看记录筛选'); return; }
+                    hidePanels(); loadUnwatched(); return;
+                }
                 if (label === '直播') { YT.toast('暂无直播内容'); return; }
                 load(q || null);
             };
@@ -133,6 +136,28 @@
         f.textContent = '⚙ 筛选';
         f.onclick = () => YT.toast('筛选面板开发中');
         chips.appendChild(f);
+    }
+
+    // 点「未观看」：后端按 watch_history 把看过的剔掉，前端只负责渲染
+    async function loadUnwatched() {
+        empty.style.display = 'none';
+        grid.style.display = 'grid';
+        grid.innerHTML = '<div class="empty">筛选中…</div>';
+        try {
+            const res = await YT.api.get('/api/video/select/unwatched', { userId: u.userId });
+            const list = Array.isArray(res.data) ? res.data : [];
+            if (!list.length) {
+                grid.innerHTML = '';
+                empty.textContent = '全站视频你都看过了，等 UP 主更新吧';
+                empty.style.display = 'block';
+                return;
+            }
+            grid.innerHTML = list.map(card).join('');
+        } catch (e) {
+            grid.innerHTML = '';
+            empty.textContent = '筛选失败：' + e.message;
+            empty.style.display = 'block';
+        }
     }
 
     // 点 Shorts 筛选时，主网格直接展示短视频

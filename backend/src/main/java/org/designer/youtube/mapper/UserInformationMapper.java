@@ -157,11 +157,21 @@ public interface UserInformationMapper {
      * 之前只能退化成硬编码的 "UP主"，这里让页面按 ID 反查真实昵称/头像。
      */
     @Select("""
-    SELECT user_id AS userId, nickname, username, avatar
+    SELECT user_id AS userId, nickname, username, avatar, signature
     FROM user_information
     WHERE user_id = #{userId}
     """)
     Map<String, Object> selectUserBrief(@Param("userId") String userId);
+
+    /**
+     * 修改个人简介（播放页右侧作者卡、频道页头部都用这一列）。
+     * 注意：MySQL 的 UPDATE 在"新旧值相同"时返回 0，不能拿返回值判断是否成功，
+     * 所以上层只检查用户是否存在，不检查 affected rows。
+     */
+    @Update("""
+    UPDATE user_information SET signature = #{signature} WHERE user_id = #{userId}
+    """)
+    int editSignature(@Param("signature") String signature, @Param("userId") String userId);
 
     /**
      * @since 2026/11/06/16:10

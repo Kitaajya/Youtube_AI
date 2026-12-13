@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="/css/vars.css">
     <script>(function(){try{var s=localStorage.getItem('yt-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
     <link rel="stylesheet" href="/css/dark.css">
-    <link rel="stylesheet" href="/css/style.css?v=21">
+    <link rel="stylesheet" href="/css/style.css?v=26">
     <link rel="stylesheet" href="/css/settings.css?v=2">
 </head>
 <body>
@@ -29,6 +29,16 @@
                     <a class="btn sm" href="accounts.html">账号与小号</a>
                     <a class="btn red sm" href="upload.html">&#8679; 上传视频</a>
                     <a class="btn sm" href="profile.html">我的频道</a>
+                </div>
+            </div>
+            <!-- 个人简介：播放页右侧作者卡、频道页头部都读这一列 -->
+            <div class="set-row">
+                <div class="set-info">
+                    <div class="set-label">个人简介</div>
+                    <div class="set-desc" id="set-sign-desc">还没有简介，点右侧编辑</div>
+                </div>
+                <div class="set-actions">
+                    <button class="btn sm" id="set-sign" type="button" style="display:none;">编辑简介</button>
                 </div>
             </div>
         </section>
@@ -115,8 +125,24 @@
         </div>
     </div>
 
+    <!-- 简介弹窗：播放页右栏作者卡、频道页头部都显示这句 -->
+    <div class="bday-modal" id="set-sign-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="set-sign-title">
+        <div class="bday-box">
+            <div class="bday-head" id="set-sign-title">修改个人简介</div>
+            <div class="bday-body">
+                <input type="text" id="set-sign-input" maxlength="150" placeholder="一句话介绍自己，最多 150 个字符" aria-label="个人简介">
+                <div class="bday-tip">简介会显示在你的频道页和播放页右侧的作者卡上，留空即清空。</div>
+                <div class="bday-tip" id="set-sign-tip" style="display:none;color:var(--danger);"></div>
+            </div>
+            <div class="bday-foot">
+                <button class="btn sm" id="set-sign-cancel" type="button">取消</button>
+                <button class="btn primary sm" id="set-sign-save" type="button">保存</button>
+            </div>
+        </div>
+    </div>
+
     <script src="/js/theme.js?v=1"></script>
-    <script src="/js/common.js?v=34"></script>
-    <script src="/js/settings.js?v=2"></script>
+    <script src="/js/common.js?v=36"></script>
+    <script src="/js/settings.js?v=3"></script>
 </body>
 </html>

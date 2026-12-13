@@ -115,6 +115,35 @@ public interface VideoMapper {
             </script>
             """)
     List<Map<String,Object>> selectVideoAndUpInformation(@Param("viewerId") String viewerId);
+    // 首页「未观看」筛选：从全站列表里剔掉当前用户 watch_history 已有的视频
+    // watch_history 主键是 (user_id, video_id)，所以这里用 NOT EXISTS 走主键，不需要额外建索引
+    @Select("""
+            <script>
+            SELECT v.id, v.user_id, v.title, v.video_path, v.create_time, v.view_count, v.is_public,
+                   (SELECT COUNT(*) FROM video_like vl WHERE vl.video_id = v.id) AS like_count,
+                   u.nickname AS uploader, u.avatar AS uploader_avatar
+            FROM video v
+            LEFT JOIN user_information u ON v.user_id = u.user_id
+            <where>
+                AND (v.is_public = 1 OR v.user_id = #{userId})
+                AND NOT EXISTS (
+                    SELECT 1 FROM watch_history h
+                    WHERE h.user_id = #{userId}
+                      AND h.video_id = v.id
+                )
+                <if test="userId != null and userId != ''">
+                    AND NOT EXISTS (
+                        SELECT 1 FROM video_shield vs
+                        WHERE vs.video_id = v.id
+                          AND vs.user_id = #{userId}
+                    )
+                </if>
+            </where>
+            ORDER BY v.create_time DESC
+            LIMIT 200
+            </script>
+            """)
+    List<Map<String,Object>> selectUnwatchedVideos(@Param("userId") String userId);
     //显示全部视频（仅自己可见的只给本人）
     @Select("""
     <script>
@@ -568,8 +597,6 @@ public interface VideoMapper {
     WHERE to_user=#{me} AND is_read=0
     """)
     int readAndRemoveRedDot(@Param("me") String me);
-
-
     //新增封面功能，添加封面
     @Update("""
     UPDATE video SET cover_path=#{coverPath} WHERE id=#{id} AND user_id=#{userId}
@@ -788,7 +815,7 @@ public interface VideoMapper {
     int deleteRepliesByParent(@Param("parentId") String parentId);
     /**
      * DeepSeek扫描评论表，查看是否存在某条评论存在“@DeepSeek”字段，如果存在，则意味着发表评论的人在呼叫DeepSeek需要回答问题。
-     *   用到接口List<Map<String, Object>> allComments = vm.selectCommentsById(videoId,xxx);
+     * @see #selectCommentsById(long, String)
      * **/
     @Select("SELECT COUNT(*) FROM video_comment WHERE parent_id = #{parentId} AND user_id = #{userId}")
     Integer countReplyByUser(@Param("parentId") String parentId,
@@ -813,9 +840,9 @@ public interface VideoMapper {
 
     /**
      * 我的某个视频屏蔽某些人（视频级屏蔽）：
-     *   video_shield 一行 = (up_id, video_id, user_id)，即"这个视频不给这个人看"。
+     *   <code>video_shield</code>一行 = <code>(up_id, video_id, user_id)</code>，即"这个视频不给这个人看"。
      *   同一个人可以在 A 视频被屏蔽、在 B 视频照常可见——这是和旧版全站屏蔽的本质区别。
-     * 屏蔽：批量插入，ON DUPLICATE KEY UPDATE 保证重复屏蔽幂等，不报主键冲突。
+     * 屏蔽：批量插入，<code>ON DUPLICATE KEY UPDATE</code>保证重复屏蔽幂等，不报主键冲突。
      */
     @Insert("""
     <script>
@@ -995,11 +1022,15 @@ public interface VideoMapper {
     /**
      * @功能: 我举报过的评论（"举报历史"页用）。按举报时间倒序，最多 200 条。
      * @说明:
-     *   1) LEFT JOIN video_comment 是为了带出被举报评论的正文摘要和它属于哪个视频，
-     *      评论被 AI 判违规删掉后，举报记录会按外键 ON DELETE CASCADE 一起消失
-     *      （表结构如此），所以这里查到的通常是"待处理(0)"和"已驳回(2)"。
-     *   2) videoId 传 0 表示"我全部举报"，传具体视频 ID 就只查这个视频下的举报——
+     *   <div>
+     *       <code>LEFT JOIN video_comment</code>是为了带出被举报评论的正文摘要和它属于哪个视频，
+     *          评论被 AI 判违规删掉后，举报记录会按外键 <code>ON DELETE CASCADE</code>一起消失
+     *          （表结构如此），所以这里查到的通常是"待处理(0)"和"已驳回(2)"。
+     *   </div>
+     *   <div>
+     *       <code>videoId</code>传 0 表示"我全部举报"，传具体视频 ID 就只查这个视频下的举报——
      *      播放页用它来判断"这条评论我是不是已经举报过了"。
+     *   </div>
      * @since 2026/11/09/16:40
      **/
     @Select("""

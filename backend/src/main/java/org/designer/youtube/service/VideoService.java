@@ -113,6 +113,11 @@ public class VideoService {
     public List<Map<String,Object>> selectVideoAndUpInformation(String viewerId){
         return vm.selectVideoAndUpInformation(viewerId == null ? "" : viewerId);
     }
+    //首页「未观看」筛选：没登录就没有观看记录，这个筛选没有意义，直接拒绝
+    public Result<List<Map<String,Object>>> selectUnwatchedVideos(String userId){
+        if (userId == null || userId.isBlank()) return Result.fail("登录后才能按观看记录筛选");
+        return Result.success(vm.selectUnwatchedVideos(userId));
+    }
     //根据up主的昵称查询他的所有视频
     public List<Map<String,Object>> selectVideosByUpName(String userId, String viewerId){
         return vm.selectVideosByUpName(userId, viewerId == null ? "" : viewerId);
@@ -592,12 +597,13 @@ public class VideoService {
      * @说明: 让DeepSeek自动实现删除违规评论的功能。
      *
      *  查找包含违禁词的评论ID（利用你现有的 prohibit_words 表）
+     *  <code>
      *  at_Select("""
      *  SELECT vc.comment_id
      *  FROM video_comment vc
      *  JOIN prohibit_words pw ON vc.contents LIKE CONCAT('%', pw.message, '%')
      *  """)
-     *  List<String> findViolationCommentIds();
+     *  </code>
      *  DeepSeek查出违规评论，实现自动化删评
      * */
 
@@ -1164,3 +1170,40 @@ public class VideoService {
         return Result.fail("设置失败！");
     }
 }
+
+/**
+ *          2026/12/11/22:55
+ *
+ *
+ *          玩手机会不会伤身体
+ *
+ *          With the development of the technology,the phone has been developed increasingly.
+ *          The more people think it that there are more knowledge in the network,and the phone has been more popular,
+ *          reversely,I don't assume about the argument.I think it that playing phone is harm for health.
+ *
+ *          1,对眼睛
+ *          2，对智力
+ *          3，对时间
+ *
+ *          To commence,it is harm for your eyes that you play phone long time.Some people see the unhealthy movies and
+ *          they are addiction in it.What surprised me is that someone likes watching flushing scenes on phone.
+ *
+ *          What's more,there are worse information in the network.For example,someone spread wrong videos about health
+ *          what(that) maybe contribute to people do.The behavior is more dangerous for people who lack of knowledge about it.
+ *
+ *          Last but not least,what the more important in thr world is time.There are more time will be wasted for playing
+ *          phone.Someone is attached to playing games that is wasting more time.If he or she doesn't waste time by playing phone
+ *          they will be successful on study.
+ *
+ *          To summary,playing phone has more profit but there are worse aspects meanwhile.We should same time to play it and
+ *          do more exercise.Only by putting down our phones can we become healthier.
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ * **/

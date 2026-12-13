@@ -146,6 +146,21 @@ public class UserInformationService {
         return Result.success("修改成功！",Map.of("newNickname",newNickname,"userId",userId));
     }
     /**
+     * 修改个人简介（播放页右侧作者卡、频道页头部共用这一列）。
+     * 这里不用 UPDATE 的受影响行数判成败：把简介改成和原来一样的值时，
+     * MySQL 返回 0 行变更，会被误判成"修改失败"，所以只校验用户是否存在。
+     * **/
+    public Result<Map<String,Object>> editSignature(String signature,String userId){
+        if(userId==null || userId.isBlank()) return Result.fail("用户 ID 不能为空");
+        Map<String,Object> u = userInformationMapper.selectUserBrief(userId);
+        if(u==null || u.isEmpty()) return Result.fail("用户不存在");
+        String text = signature == null ? "" : signature.trim();
+        if(text.length() > 150) return Result.fail("简介最多 150 个字符");
+        userInformationMapper.editSignature(text.isEmpty() ? null : text, userId);
+        return Result.success(text.isEmpty() ? "简介已清空" : "简介已更新",
+                Map.of("userId", userId, "signature", text));
+    }
+    /**
      * 把违规的昵称变成先知白兑换码
      *
      */

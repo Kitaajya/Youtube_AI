@@ -108,6 +108,69 @@
             });
         }
 
+        // ---------- 个人简介：写入 user_information.signature，播放页作者卡读取 ----------
+        const signBtn = document.getElementById('set-sign');
+        const signModal = document.getElementById('set-sign-modal');
+        const signInput = document.getElementById('set-sign-input');
+        const signTip = document.getElementById('set-sign-tip');
+        const signDesc2 = document.getElementById('set-sign-desc');
+        const signSave = document.getElementById('set-sign-save');
+        let curSign = '';
+
+        function paintSign() {
+            if (signDesc2) signDesc2.textContent = curSign || '还没有简介，点右侧编辑';
+        }
+        function closeSign() {
+            if (signModal) signModal.style.display = 'none';
+            if (signTip) signTip.style.display = 'none';
+        }
+
+        if (me && signBtn) {
+            signBtn.style.display = '';
+            YT.api.get('/api/user/info', { userId: me.userId })
+                .then(r => {
+                    curSign = String(YT.pick((r && r.data) || {}, 'signature') || '');
+                    paintSign();
+                }).catch(() => { });
+
+            signBtn.addEventListener('click', () => {
+                if (!signModal) return;
+                signInput.value = curSign;
+                if (signTip) signTip.style.display = 'none';
+                signModal.style.display = 'flex';
+                signInput.focus();
+            });
+            const cancelSign = document.getElementById('set-sign-cancel');
+            if (cancelSign) cancelSign.addEventListener('click', closeSign);
+            if (signModal) signModal.addEventListener('click', e => { if (e.target === signModal) closeSign(); });
+            document.addEventListener('keydown', e => {
+                if (e.key === 'Escape' && signModal.style.display !== 'none') closeSign();
+            });
+            // 注意：不改旧值相同时不要提前 return，用户可能想把简介清空成 ""
+            signSave.addEventListener('click', async () => {
+                const v = String(signInput.value || '').trim();
+                if (v.length > 150) return YT.toast('简介最多 150 个字符');
+                signSave.disabled = true;
+                if (signTip) signTip.style.display = 'none';
+                try {
+                    const r = await YT.api.post('/api/user/edit/signature', { userId: me.userId, signature: v });
+                    if (r && r.code === 200 && r.success !== false) {
+                        curSign = v;
+                        paintSign();
+                        closeSign();
+                        YT.toast(r.message || '简介已更新');
+                    } else if (signTip) {
+                        signTip.textContent = (r && r.message) || '保存失败';
+                        signTip.style.display = '';
+                    }
+                } catch (e) {
+                    YT.toast('保存失败：' + (e.message || '网络错误'));
+                } finally {
+                    signSave.disabled = false;
+                }
+            });
+        }
+
         // 主题：null = 跟随系统
         let theme = 'system';
         try {

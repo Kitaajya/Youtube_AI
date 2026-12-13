@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>旋转的3D圣诞树 | Three.js 动画</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #050510; font-family: 'Arial', sans-serif; }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: white;
+            background: rgba(0,0,0,0.5);
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            pointer-events: none;
+            text-shadow: 0 0 10px rgba(255,255,255,0.5);
+            z-index: 100;
+        }
+    </style>
+</head>
+<body>
+<div id="info">🎄 圣诞快乐 🎄</div>
+
+<!-- 引入 Three.js 和 OrbitControls -->
+<script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.128.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.128.0/examples/jsm/"
+      }
+    }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // --- 初始化场景、相机、渲染器 ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x050510); // 深蓝黑色背景
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+    camera.position.set(8, 5, 15);
+    camera.lookAt(0, 2, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true; // 开启阴影效果，让雪花和树更有立体感
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setPixelRatio(window.devicePixelRatio);
+    document.body.appendChild(renderer.domElement);
+
+    // --- 控制器 (允许用户拖动视角，也可以自动旋转) ---
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 1.5;
+    controls.enableZoom = true;
+    controls.target.set(0, 2.5, 0);
+    controls.maxPolarAngle = Math.PI / 2; // 限制不能转到地下
+
+    // --- 灯光系统 ---
+
+    // 环境光提供基础照明
+    const ambientLight = new THREE.AmbientLight(0x404060);
+    scene.add(ambientLight);
+
+    // 主光源 - 产生阴影和立体感
+    const mainLight = new THREE.DirectionalLight(0xffeedd, 1);
+    mainLight.position.set(5, 10, 7);
+    mainLight.castShadow = true;
+    mainLight.receiveShadow = true;
+    mainLight.shadow.mapSize.width = 1024;
+    mainLight.shadow.mapSize.height = 1024;
+    const d = 15;
+    mainLight.shadow.camera.left = -d;
+    mainLight.shadow.camera.right = d;
+    mainLight.shadow.camera.top = d;
+    mainLight.shadow.camera.bottom = -d;
+    mainLight.shadow.camera.near = 1;
+    mainLight.shadow.camera.far = 25;
+    scene.add(mainLight);
+
+    // 辅助背光，照亮树的另一侧
+    const backLight = new THREE.PointLight(0x4466ff, 0.5);
+    backLight.position.set(-5, 3, -8);
+    scene.add(backLight);
+
+    // 添加一些彩色点光源来增加节日气氛（分别照亮树的不同部位）
+    const colorLight1 = new THREE.PointLight(0xff3333, 0.4);
+    colorLight1.position.set(3, 2, 4);
+    scene.add(colorLight1);
+
+    const colorLight2 = new THREE.PointLight(0x33ff33, 0.3);
+    colorLight2.position.set(-3, 4, 5);
+    scene.add(colorLight2);
+
+    const colorLight3 = new THREE.PointLight(0x3333ff, 0.4);
+    colorLight3.position.set(2, 6, -4);
+    scene.add(colorLight3);
+
+    // 添加一些闪烁的小点光源在树周围？为了性能不使用太多，用装饰球的自发光模拟即可
+
+    // --- 地面 (雪地) ---
+    const groundGeometry = new THREE.CircleGeometry(15, 32);
+    const groundMaterial = new THREE.MeshStandardMaterial({ color: 0x2a2a3a, roughness: 0.8, metalness: 0.1 });
+    const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.01;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // 添加一些散落的小雪堆
+    for (let i = 0; i < 40; i++) {
+        const snowPatch = new THREE.Mesh(
+            new THREE.SphereGeometry(0.1 + Math.random() * 0.3, 5),
+            new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x446688, emissiveIntensity: 0.2 })
+        );
+        const angle = Math.random() * Math.PI * 2;
+        const radius = 2 + Math.random() * 8;
+        snowPatch.position.x = Math.cos(angle) * radius;
+        snowPatch.position.z = Math.sin(angle) * radius;
+        snowPatch.position.y = 0.05;
+        snowPatch.scale.y = 0.3;
+        snowPatch.castShadow = false;
+        snowPatch.receiveShadow = true;
+        scene.add(snowPatch);
+    }
+
+    // --- 创建圣诞树的主体 ---
+
+    const treeGroup = new THREE.Group();
+
+    // 树干
+    const trunkMaterial = new THREE.MeshStandardMaterial({ color: 0x8B4513, roughness: 0.7, metalness: 0.2 });
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 1.5, 8), trunkMaterial);
+    trunk.castShadow = true;
+    trunk.receiveShadow = true;
+    trunk.position.y = 0.75;
+    treeGroup.add(trunk);
+
+    // 树叶层 (使用圆锥体，从下往上叠加，形成层次感)
+    const layers = [
+        { color: 0x2e8b57, y: 1.5, radius: 2.0, height: 1.8 }, // 底部深绿
+        { color: 0x3cb371, y: 2.8, radius: 1.6, height: 1.6 },
+        { color: 0x66cdaa, y: 4.0, radius: 1.2, height: 1.4 },
+        { color: 0x90ee90, y: 5.1, radius: 0.8, height: 1.2 }
+    ];
+
+    layers.forEach(layer => {
+        const coneGeo = new THREE.ConeGeometry(layer.radius, layer.height, 16);
+        const coneMat = new THREE.MeshStandardMaterial({
+            color: layer.color,
+            roughness: 0.5,
+            metalness: 0.1,
+            emissive: new THREE.Color(0x112211), // 微弱自发光，看起来更鲜艳
+            emissiveIntensity: 0.2
+        });
+        const cone = new THREE.Mesh(coneGeo, coneMat);
+        cone.castShadow = true;
+        cone.receiveShadow = true;
+        cone.position.y = layer.y;
+        treeGroup.add(cone);
+    });
+
+    // 树顶星星
+    const starMaterial = new THREE.MeshStandardMaterial({ color: 0xffdd00, emissive: 0xffaa00, emissiveIntensity: 1.2 });
+    const starGeo = new THREE.OctahedronGeometry(0.4);
+    const star = new THREE.Mesh(starGeo, starMaterial);
+    star.castShadow = true;
+    star.position.y = 5.9;
+    // 让星星旋转的动画将在循环中处理
+    treeGroup.add(star);
+
+    // 在星星周围加一个小光环 (使用环面)
+    const glowRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.55, 0.03, 16, 32),
+        new THREE.MeshStandardMaterial({ color: 0xffaa00, emissive: 0xffaa00, emissiveIntensity: 1.0 })
+    );
+    glowRing.position.y = 5.9;
+    glowRing.rotation.x = Math.PI / 2;
+    treeGroup.add(glowRing);
+
+    // 添加装饰彩球 (围绕每一层树叶)
+    const colors = [0xff3333, 0xffaa00, 0x33ccff, 0xff44cc, 0xffff00, 0x00ffaa];
+    layers.forEach((layer, index) => {
+        // 根据层的高度和半径，随机放置彩球
+        const count = 10 + index * 4; // 底层多一些
+        for (let i = 0; i < count; i++) {
+            const angle = (i / count) * Math.PI * 2 + Math.random() * 0.5;
+            // 半径稍微比圆锥半径小一点，让球体贴附在表面，或者稍微外凸
+            const r = layer.radius * (0.7 + Math.random() * 0.4);
+            const yOffset = (Math.random() - 0.5) * layer.height * 0.7;
+            const yPos = layer.y + yOffset;
+
+            // 计算在圆锥表面的实际位置，通过线性插值让球体位于表面或稍微外凸
+            // 简化：根据高度偏移调整半径，使其贴合圆锥形状（圆锥上下半径不同）
+            // 这里使用简单的随机位置，但为了视觉效果更好，我们让球体分布在圆锥表面附近
+            // 圆锥的半径随高度线性变化：底部半径 layer.radius，顶部半径 0
+            // 所以当前高度对应的半径比例: (layer.height/2 - yOffset) / layer.height ？需要调整
+            // 更简单: 直接使用随机角度和半径，然后根据y调整半径，让球体附着在锥体表面附近。
+            // 但由于我们只是想视觉上好看，直接使用随机位置并确保不在内部太深即可。
+            // 上面r使用layer.radius*(0.7~1.1)会让球出现在表面附近，但y偏移时锥体半径变化，可能穿透。
+            // 为了美观，采用更精确的计算：
+            // 设锥体从 y = layer.y - h/2 到 layer.y + h/2，半径从 R 到 0
+            // 当前 yPos 对应的半径比例 factor = 1 - (yPos - (layer.y - layer.height/2)) / layer.height
+            // 但为了简单且防止球飞出去，我们采用简化方法：让球体围绕中心轴分布，半径基于 layer.radius * (0.8 + random*0.3)，
+            // 同时根据yPos修正半径使其贴合锥面。其实随机一点也无妨，看起来更自然。
+
+            // 使用简单随机，但保证在合理范围内
+            const finalR = layer.radius * (0.6 + Math.random() * 0.5);
+            const x = Math.cos(angle) * finalR;
+            const z = Math.sin(angle) * finalR;
+
+            // 为了避免球体漂浮在空中，我们检查是否在锥体内部？但视觉上问题不大，因为球体小。
+            // 就这样吧，随机分布看起来更自然。
+
+            const ballSize = 0.12 + Math.random() * 0.1;
+            const ballMat = new THREE.MeshStandardMaterial({
+                color: colors[Math.floor(Math.random() * colors.length)],
+                roughness: 0.3,
+                metalness: 0.1,
+                emissive: new THREE.Color(0x553300).multiplyScalar(0.3) // 轻微自发光
+            });
+            const ball = new THREE.Mesh(new THREE.SphereGeometry(ballSize, 12), ballMat);
+            ball.castShadow = true;
+            ball.receiveShadow = true;
+            ball.position.set(x, yPos, z);
+            treeGroup.add(ball);
+        }
+    });
+
+    // 添加一些额外的小闪光点 (使用小立方体或点，随机分布，并给自发光的材质)
+    for (let i = 0; i < 50; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const y = 1.2 + Math.random() * 5.0;
+        const radiusBase = (y < 1.5) ? 2.0 : (y < 2.8 ? 1.6 : (y < 4.0 ? 1.2 : 0.8));
+        // 修正半径随y变化，使用简单的近似
+        let r = 2.0;
+        if (y > 5.1) r = 0.4;
+        else if (y > 4.0) r = 0.9;
+        else if (y > 2.8) r = 1.4;
+        else if (y > 1.5) r = 1.9;
+        else r = 2.1;
+
+        const x = Math.cos(angle) * r * (0.8 + Math.random() * 0.4);
+        const z = Math.sin(angle) * r * (0.8 + Math.random() * 0.4);
+
+        const sparkMat = new THREE.MeshStandardMaterial({
+            color: 0xffdd44,
+            emissive: 0xffaa00,
+            emissiveIntensity: 0.8 + Math.random() * 0.5
+        });
+        const spark = new THREE.Mesh(new THREE.SphereGeometry(0.04 + Math.random() * 0.05, 4), sparkMat);
+        spark.position.set(x, y, z);
+        treeGroup.add(spark);
+    }
+
+    scene.add(treeGroup);
+
+    // --- 雪花效果 (使用粒子系统) ---
+    const snowGeometry = new THREE.BufferGeometry();
+    const snowCount = 2000;
+    const snowPositions = new Float32Array(snowCount * 3);
+    const snowVelocities = []; // 用于动画中更新位置（自定义属性，不用于几何体）
+
+    for (let i = 0; i < snowCount; i++) {
+        snowPositions[i*3] = (Math.random() - 0.5) * 40;
+        snowPositions[i*3+1] = Math.random() * 20;
+        snowPositions[i*3+2] = (Math.random() - 0.5) * 40;
+
+        // 存储速度和下落偏移 (每个雪花有略微不同的速度)
+        snowVelocities.push({
+            speed: 0.01 + Math.random() * 0.03,
+            offset: Math.random() * 100
+        });
+    }
+    snowGeometry.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+
+    const snowMaterial = new THREE.PointsMaterial({
+        color: 0xffffff,
+        size: 0.15,
+        transparent: true,
+        opacity: 0.8,
+        blending: THREE.AdditiveBlending,
+        map: createSnowflakeTexture()
+    });
+
+    const snowParticles = new THREE.Points(snowGeometry, snowMaterial);
+    scene.add(snowParticles);
+
+    // 辅助函数：创建一个简单的雪花纹理（圆形模糊）
+    function createSnowflakeTexture() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 32;
+        canvas.height = 32;
+        const ctx = canvas.getContext('2d');
+        ctx.beginPath();
+        ctx.arc(16, 16, 14, 0, Math.PI * 2);
+        const gradient = ctx.createRadialGradient(16, 16, 0, 16, 16, 14);
+        gradient.addColorStop(0, 'rgba(255,255,255,1)');
+        gradient.addColorStop(0.6, 'rgba(255,255,255,0.8)');
+        gradient.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = gradient;
+        ctx.fill();
+        return new THREE.CanvasTexture(canvas);
+    }
+
+    // 保存雪花位置和速度以便在动画中更新
+    const snowPosAttr = snowGeometry.attributes.position;
+    const snowArray = snowPosAttr.array;
+
+    // --- 添加一些远处背景星星 (闪烁的粒子) ---
+    const bgStarGeo = new THREE.BufferGeometry();
+    const bgStarCount = 800;
+    const bgStarPositions = new Float32Array(bgStarCount * 3);
+    for (let i = 0; i < bgStarCount; i++) {
+        bgStarPositions[i*3] = (Math.random() - 0.5) * 200;
+        bgStarPositions[i*3+1] = (Math.random() - 0.5) * 200;
+        bgStarPositions[i*3+2] = -50 - Math.random() * 100; // 放在后方远处
+    }
+    bgStarGeo.setAttribute('position', new THREE.BufferAttribute(bgStarPositions, 3));
+    const bgStarMat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.3, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending });
+    const bgStars = new THREE.Points(bgStarGeo, bgStarMat);
+    scene.add(bgStars);
+
+    // --- 动画变量 ---
+    let clock = new THREE.Clock();
+
+    // --- 动画循环 ---
+    function animate() {
+        const delta = clock.getDelta();
+        const elapsedTime = performance.now() * 0.001; // seconds
+
+        // 自动旋转由 OrbitControls 处理
+        controls.update();
+
+        // 雪花飘落
+        for (let i = 0; i < snowCount; i++) {
+            // 每个雪花下落速度不同，使用存储的speed
+            // 位置数组是扁平化的，索引: i*3, i*3+1, i*3+2
+            // Y轴下落
+            snowArray[i*3+1] -= snowVelocities[i].speed * 20 * delta; // 调整速度因子
+
+            // 如果落到底部以下，重置到顶部
+            if (snowArray[i*3+1] < -2) {
+                snowArray[i*3+1] = 18;
+                snowArray[i*3] = (Math.random() - 0.5) * 40;
+                snowArray[i*3+2] = (Math.random() - 0.5) * 40;
+            }
+
+            // 轻微的水平漂移 (模拟风)
+            snowArray[i*3] += Math.sin(elapsedTime * 0.5 + i) * 0.002;
+            snowArray[i*3+2] += Math.cos(elapsedTime * 0.3 + i) * 0.002;
+        }
+        snowPosAttr.needsUpdate = true;
+
+        // 树顶星星闪烁和旋转
+        star.rotation.y += 0.01;
+        star.rotation.x = Math.sin(elapsedTime * 2) * 0.2;
+        // 星星材质发光强度变化
+        star.material.emissiveIntensity = 0.8 + Math.sin(elapsedTime * 5) * 0.5;
+
+        // 光环旋转和脉冲
+        glowRing.rotation.z += 0.005;
+        glowRing.scale.setScalar(1 + Math.sin(elapsedTime * 4) * 0.1);
+
+        // 让装饰球微微闪烁？这里不逐个处理，因为太多，但可以整体控制树的某个属性？
+        // 或者我们让背景星星闪烁
+        bgStars.material.opacity = 0.5 + Math.sin(elapsedTime * 2) * 0.3;
+
+        // 让彩色点光源的强度稍微变化，增加生动感
+        colorLight1.intensity = 0.3 + Math.sin(elapsedTime * 3) * 0.2;
+        colorLight2.intensity = 0.3 + Math.cos(elapsedTime * 2.5) * 0.2;
+        colorLight3.intensity = 0.3 + Math.sin(elapsedTime * 4) * 0.2;
+
+        // 渲染场景
+        renderer.render(scene, camera);
+        requestAnimationFrame(animate);
+    }
+
+    animate();
+
+    // --- 窗口大小调整处理 ---
+    window.addEventListener('resize', onWindowResize, false);
+    function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    // 提示用户可拖动视角
+    console.log('🎄 3D 圣诞树已加载 - 你可以拖动视角查看！');
+</script>
+</body>
+</html>

@@ -687,6 +687,70 @@ const YT = (() => {
             (m0 === 'mini' || m0 === 'hide' || m0 === 'full') ? m0 : def);
     } catch (e) { document.documentElement.setAttribute('data-sb', 'full'); }
 
+    // ---------- 侧栏宽度：拖右边缘自由伸缩 + 记忆 ----------
+    // 宽度只存在 CSS 变量 --sb-w 上，.sb 的宽度和 body 的 padding-left 都读它，
+    // 所以拖动时只需要改一个变量，两者永远同步，不会出现"栏变宽了内容区没让位"。
+    const SB_W_KEY = 'yt_sb_width';
+    const SB_MIN_W = 180, SB_MAX_W = 440, SB_DEF_W = 240;
+    function clampSbW(w) {
+        return Math.min(SB_MAX_W, Math.max(SB_MIN_W, Math.round(w)));
+    }
+    function applySbWidth(w) {
+        document.documentElement.style.setProperty('--sb-w', clampSbW(w) + 'px');
+    }
+    function savedSbW() {
+        const raw = parseInt(localStorage.getItem(SB_W_KEY), 10);
+        return (raw >= SB_MIN_W && raw <= SB_MAX_W) ? raw : SB_DEF_W;
+    }
+    // 尽早应用，避免首屏先按 240 画一遍再跳成用户设的宽度
+    try {
+        const w0 = parseInt(localStorage.getItem(SB_W_KEY), 10);
+        if (w0 >= SB_MIN_W && w0 <= SB_MAX_W) applySbWidth(w0);
+    } catch (e) { /* 隐私模式忽略 */ }
+
+    function initSbResize() {
+        if (document.getElementById('sb-resize')) return;
+        const grip = document.createElement('div');
+        grip.id = 'sb-resize';
+        grip.className = 'sb-resize';
+        grip.title = '拖动调整宽度（双击恢复默认）';
+        grip.setAttribute('role', 'separator');
+        grip.setAttribute('aria-label', '调整左侧栏宽度');
+        document.body.appendChild(grip);
+
+        let dragging = false, startX = 0, startW = 0;
+        grip.addEventListener('pointerdown', e => {
+            // 只有展开态能拖；迷你/隐藏态没有可拖的边界
+            if (document.documentElement.getAttribute('data-sb') !== 'full') return;
+            const nav = document.getElementById('app-sidebar');
+            startW = nav ? nav.offsetWidth : savedSbW();
+            startX = e.clientX;
+            dragging = true;
+            try { grip.setPointerCapture(e.pointerId); } catch (err) { /* 合成事件或旧浏览器没有指针捕获，忽略 */ }
+            document.body.classList.add('sb-resizing');
+            e.preventDefault();
+        });
+        grip.addEventListener('pointermove', e => {
+            if (!dragging) return;
+            applySbWidth(startW + (e.clientX - startX));
+        });
+        const stopDrag = () => {
+            if (!dragging) return;
+            dragging = false;
+            document.body.classList.remove('sb-resizing');
+            const nav = document.getElementById('app-sidebar');
+            const w = nav ? nav.offsetWidth : clampSbW(startW);
+            try { localStorage.setItem(SB_W_KEY, String(clampSbW(w))); } catch (e) { /* 忽略 */ }
+        };
+        grip.addEventListener('pointerup', stopDrag);
+        grip.addEventListener('pointercancel', stopDrag);
+        // 双击恢复默认，方便拖歪了回位
+        grip.addEventListener('dblclick', () => {
+            document.documentElement.style.removeProperty('--sb-w');
+            try { localStorage.removeItem(SB_W_KEY); } catch (e) { /* 忽略 */ }
+        });
+    }
+
     // ---------- 侧栏 HTML ----------
     function sidebarHtml(u) {
         const page = (location.pathname.match(/[^/]+\.html/i) || ['index.html'])[0].toLowerCase();
@@ -750,6 +814,7 @@ const YT = (() => {
         }
         nav.innerHTML = sidebarHtml(u);
         document.documentElement.classList.add('has-sb');
+        initSbResize();
 
         // 未开放项：点击给提示，不跳页
         nav.querySelectorAll('[data-toast]').forEach(el => {

@@ -108,6 +108,16 @@ public class UserInformationController {
     }
 
     /**
+     * 修改个人简介（播放页右侧作者卡的第二行文字）
+     * signature 允许为空字符串，表示清空简介
+     **/
+    @PostMapping("/edit/signature")
+    public Result<Map<String, Object>> editSignature(@RequestParam String userId,
+                                                     @RequestParam(required = false, defaultValue = "") String signature) {
+        return userInformationService.editSignature(signature, userId);
+    }
+
+    /**
      * 把违规的昵称变成先知白兑换码
      *
      */

@@ -124,6 +124,12 @@ public class VideoController {
         return Result.success(vs.selectVideosByUpName(userId, viewerId));
     }
 
+    //首页「未观看」筛选：从全站列表里剔除我已经看过的视频
+    @GetMapping("/select/unwatched")
+    public Result<List<Map<String, Object>>> selectUnwatchedVideos(@RequestParam String userId) {
+        return vs.selectUnwatchedVideos(userId);
+    }
+
     //显示全部视频
     @GetMapping("/select/all/videos")
     public Result<List<Map<String, Object>>> selectAllVideo(@RequestParam(required = false, defaultValue = "") String viewerId) {

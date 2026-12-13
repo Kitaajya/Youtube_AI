@@ -134,22 +134,63 @@
     $('#w-stats').textContent = `${YT.fmtNum(YT.pick(video, 'view_count'))} 次观看 · ${YT.fmtFull(YT.pick(video, 'create_time'))}`;
     $('#w-up-name').textContent = upName;
     $('#w-up-id').textContent = 'ID: ' + upId;
-    // 频道头像：有头像就显示图片，没有才用首字母
+
+    // ---------- UP 主信息：视频下方一条 + 右栏作者卡，两处共用同一份数据 ----------
     const upAvatar = String(YT.pick(video, 'uploader_avatar', 'uploaderAvatar') || '');
-    $('#w-up-av').innerHTML = upAvatar
-        ? `<span class="av-fb">${YT.esc(upName.slice(0, 1).toUpperCase())}</span><img src="${YT.esc(YT.mediaUrl(upAvatar))}" alt="" loading="lazy">`
-        : YT.esc(upName.slice(0, 1).toUpperCase());
+    function paintUpAvatar(el) {
+        if (!el) return;
+        el.innerHTML = upAvatar
+            ? `<span class="av-fb">${YT.esc(upName.slice(0, 1).toUpperCase())}</span><img src="${YT.esc(YT.mediaUrl(upAvatar))}" alt="" loading="lazy">`
+            : YT.esc(upName.slice(0, 1).toUpperCase());
+    }
+    paintUpAvatar($('#w-up-av'));
+    paintUpAvatar($('#upc-av'));
+
+    const goChannel = () => {
+        if (!upId) return;
+        location.href = 'profile.html?userId=' + encodeURIComponent(upId) + '&name=' + encodeURIComponent(upName);
+    };
+    const goPM = e => {
+        if (e) { e.preventDefault(); e.stopPropagation(); }
+        if (!upId) return;
+        location.href = 'message.html?peer=' + encodeURIComponent(upId) + '&name=' + encodeURIComponent(upName);
+    };
+
     $('#w-up').style.cursor = 'pointer';
     $('#w-up').title = '查看 ' + upName + ' 的频道';
-    $('#w-up').onclick = () => location.href = 'profile.html?userId=' + encodeURIComponent(upId) + '&name=' + encodeURIComponent(upName);
+    $('#w-up').onclick = goChannel;
+
+    // 右栏作者卡（B 站式）：昵称 + 头像可点进频道，简介没有就留一句兜底。
+    // #up-card 是 watch.html 新加的结构，如果浏览器还在用缓存里的旧版 HTML，
+    // 这里取不到节点就整段跳过 —— 不能让下面的点赞/评论脚本跟着断掉。
+    if ($('#up-card')) {
+        $('#upc-name').textContent = upName || upId || '';
+        $('#upc-name').style.cursor = 'pointer';
+        $('#upc-name').onclick = goChannel;
+        $('#upc-av').style.cursor = 'pointer';
+        $('#upc-av').onclick = goChannel;
+        $('#upc-sign').textContent = 'TA 还没有填写简介';
+        if (upId) {
+            // 简介走 /api/user/info（它已返回 signature），拿不到就保留兜底文案
+            YT.api.get('/api/user/info', { userId: upId })
+                .then(r => {
+                    const sign = String(YT.pick((r && r.data) || {}, 'signature') || '').trim();
+                    const el = $('#upc-sign');
+                    if (sign && el) el.textContent = sign;
+                })
+                .catch(() => { });
+        }
+    }
 
     if (currentUserId && upId && currentUserId !== upId) {
         const pmBtn = $('#w-pm');
         pmBtn.style.display = '';
-        pmBtn.onclick = e => {
-            e.stopPropagation();
-            location.href = 'message.html?peer=' + encodeURIComponent(upId) + '&name=' + encodeURIComponent(upName);
-        };
+        pmBtn.onclick = goPM;
+        const pmCard = $('#upc-pm');
+        if (pmCard) {
+            pmCard.style.display = '';
+            pmCard.onclick = goPM;
+        }
     }
 
     /**
@@ -236,16 +277,26 @@
     // =========================================================
 
     // ---------- 关注模块 ----------
-    const followBtn = $('#btn-follow'), fansEl = $('#w-up-fans');
+    // 两处入口：视频下方的小按钮 + 右栏作者卡里的整宽按钮。
+    // 两边共用 following/fansCount 一份状态，paintFollow 一次刷两处，避免出现
+    // "下面显示已关注、右栏还显示 + 关注" 的错位。
+    const followBtn = $('#btn-follow'), fansEl = $('#w-up-fans'), upcFollow = $('#upc-follow');
     let following = false, fansCount = 0, followBusy = false;
     function paintFollow() {
         followBtn.classList.toggle('light', following);
         followBtn.innerHTML = following ? '已关注' : '关注';
         followBtn.disabled = followBusy;
         fansEl.textContent = fansCount > 0 ? `${YT.fmtNum(fansCount)} 位粉丝` : '';
+        if (upcFollow) {
+            const fc = fansCount > 0 ? `<span class="fc">${YT.fmtNum(fansCount)}</span>` : '';
+            upcFollow.classList.toggle('on', following);
+            upcFollow.disabled = followBusy;
+            upcFollow.innerHTML = following ? '已关注' + fc : '<span class="plus">+</span> 关注' + fc;
+        }
     }
     if (currentUserId && upId && currentUserId !== upId) {
         followBtn.style.display = '';
+        if (upcFollow) upcFollow.style.display = '';
         paintFollow();
     }
     YT.api.get('/api/user/select/me/fans', { me: upId })
@@ -256,26 +307,27 @@
             paintFollow();
         }).catch(() => { });
 
+    async function toggleFollow() {
+        if (followBusy) return;
+        followBusy = true; paintFollow();
+        const wasFollowing = following;
+        try {
+            const url = wasFollowing ? '/api/user/unfollow' : '/api/user/follow';
+            const res = await YT.api.post(url, { me: currentUserId, upId: upId });
+            if (res.success) {
+                following = !wasFollowing;
+                fansCount = Math.max(0, fansCount + (following ? 1 : -1));
+                YT.toast(res.message || (wasFollowing ? '已取关' : '关注成功'));
+            } else YT.toast(res.message || '操作失败，请重试');
+        } catch (err) {
+            YT.toast('请求失败：' + err.message);
+        } finally {
+            followBusy = false; paintFollow();
+        }
+    }
     if (currentUserId && upId && currentUserId !== upId) {
-        followBtn.onclick = async e => {
-            e.stopPropagation();
-            if (followBusy) return;
-            followBusy = true; paintFollow();
-            const wasFollowing = following;
-            try {
-                const url = wasFollowing ? '/api/user/unfollow' : '/api/user/follow';
-                const res = await YT.api.post(url, { me: currentUserId, upId: upId });
-                if (res.success) {
-                    following = !wasFollowing;
-                    fansCount = Math.max(0, fansCount + (following ? 1 : -1));
-                    YT.toast(res.message || (wasFollowing ? '已取关' : '关注成功'));
-                } else YT.toast(res.message || '操作失败，请重试');
-            } catch (err) {
-                YT.toast('请求失败：' + err.message);
-            } finally {
-                followBusy = false; paintFollow();
-            }
-        };
+        followBtn.onclick = e => { e.stopPropagation(); toggleFollow(); };
+        if (upcFollow) upcFollow.onclick = e => { e.stopPropagation(); toggleFollow(); };
     }
 
     $('#w-desc').innerHTML = `<b>视频文件路径：</b>${YT.esc(YT.pick(video, 'video_path'))}<br>
@@ -290,6 +342,13 @@
                 $('#w-stats').textContent = `${YT.fmtNum(v)} 次观看 · ${YT.fmtFull(YT.pick(video, 'create_time'))}`;
             }
         }).catch(() => { });
+
+    // ---------- 观看历史 ----------
+    // 之前只有 Shorts 页在写历史，播放页只加播放量，导致首页「未观看」筛不掉长视频。
+    // watch_history 主键是 (user_id, video_id)，重复看只会刷新 watch_time，不会产生重复行。
+    if (currentUserId) {
+        YT.api.post('/api/video/insert/history', { userId: currentUserId, videoId: id }).catch(() => { });
+    }
 
     const isMine = currentUserId && currentUserId === upId;
     if (isMine) { $('#w-more-wrap').style.display = ''; }
@@ -324,7 +383,9 @@
     try {
         const r = await YT.api.get('/api/video/select/videos/upinfor', { viewerId: currentUserId });
         const list = (r.data || []).filter(v => String(YT.pick(v, 'id')) !== String(id)).slice(0, 12);
-        $('#side').innerHTML = list.map(v => `
+        // 旧版 HTML 里没有 #side-list，退回直接写 #side
+        const sideBox = $('#side-list') || $('#side');
+        sideBox.innerHTML = list.map(v => `
             <div class="card" onclick="location.href='watch.html?id=${encodeURIComponent(YT.pick(v, 'id'))}'">
                 ${YT.thumb(v)}
                 <div class="txt">
