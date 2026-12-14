@@ -51,24 +51,26 @@ public interface UserInformationMapper {
     ORDER BY s.create_time DESC
     """)
     List<Map<String,Object>> selectMyFans(@Param("me") String me);
-    //
-    //***
-    //*-- 关注关系表：一条记录 = 一次关注（与 video_like 同构）
-    //* CREATE TABLE IF NOT EXISTS subscription(
-    //*     fan_id      VARCHAR(13) NOT NULL,   -- 关注者（粉丝）
-    //*     up_id       VARCHAR(13) NOT NULL,   -- 被关注者（UP主）
-    //*     create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
-    //*     PRIMARY KEY (fan_id, up_id),        -- 联合主键 = 一人只能关注一次
-    //*     KEY idx_sub_up (up_id, create_time),        -- 查"某人有哪些粉丝"走索引
-    //*     CONSTRAINT fk_sub_fan FOREIGN KEY (fan_id)
-    //*         REFERENCES user_information(user_id) ON DELETE CASCADE,
-    //*     CONSTRAINT fk_sub_up FOREIGN KEY (up_id)
-    //*         REFERENCES user_information(user_id) ON DELETE CASCADE
-    //* ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
-    //*
-    //*/
-    //
-    //
+
+
+    /** <h1>关注关系表：一条记录 = 一次关注（与 <code>video_like</code> 同构）</h1>
+    *  <pre>{@code
+     *   CREATE TABLE IF NOT EXISTS subscription(
+    *       fan_id      VARCHAR(13) NOT NULL,   -- 关注者（粉丝）
+    *       up_id       VARCHAR(13) NOT NULL,   -- 被关注者（UP主）
+    *       create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    *       PRIMARY KEY (fan_id, up_id),        -- 联合主键 = 一人只能关注一次
+    *       KEY idx_sub_up (up_id, create_time),        -- 查"某人有哪些粉丝"走索引
+    *       CONSTRAINT fk_sub_fan FOREIGN KEY (fan_id)
+    *           REFERENCES user_information(user_id) ON DELETE CASCADE,
+    *       CONSTRAINT fk_sub_up FOREIGN KEY (up_id)
+    *           REFERENCES user_information(user_id) ON DELETE CASCADE
+    *   ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
+     *   }
+    *</pre>
+    */
+
+
     //我关注up主，我是up主的粉丝
     @Insert("""
     INSERT INTO subscription(fan_id,up_id) VALUES (#{me},#{upId})
@@ -81,7 +83,7 @@ public interface UserInformationMapper {
     int unfollow(@Param("me") String me,@Param("upId") String upId);
 
     /**
-     * 把数据库的信息喂给DeepSeek
+     * <h3>把数据库的信息喂给DeepSeek</h3>
      * **/
     //把用户表信息喂给DeepSeek
     @Select("""
@@ -90,8 +92,8 @@ public interface UserInformationMapper {
     List<Map<String,Object>> getUserInformationForDeepSeek();
 
     /**
-     * 校验昵称是否包含违禁词，返回命中的违禁词数量
-     * 返回 0 表示通过，> 0 表示命中，应拒绝注册
+     * <h3>校验昵称是否包含违禁词，返回命中的违禁词数量</h3>
+     * @return 返回 0 表示通过，> 0 表示命中，应拒绝注册
      */
     @Select("""
     SELECT COUNT(*)
@@ -312,7 +314,7 @@ public interface UserInformationMapper {
 
     /**
      * 查询某个账号所在手机号下的全部账号（大号在最前），供前端「账号与小号」页展示。
-     * 排序规则与「大号 = 最早创建」保持一致：create_time ASC, user_id ASC。
+     * 排序规则与「大号 = 最早创建」保持一致：<code>create_time ASC, user_id ASC。</code>
      * 故意不查 password —— 密码不往前端带。
      */
     @Select("""

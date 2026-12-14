@@ -1104,7 +1104,7 @@ public interface VideoMapper {
     List<Map<String,Object>> selectMyReports(@Param("userId")  String userId,
                                              @Param("videoId") long videoId);
     /**
-     * 发表视频评论，支持纯文字 / 纯表情 / 文字 + 单个表情。
+     * <h1>发表视频评论，支持纯文字 / 纯表情 / 文字 + 单个表情。</h1>
      *
      * <p>与 {@link #addComment(String, long, String, String, String)} 的区别：本方法额外写入
      * {@code comment_type / emoji_id / emoji_owner} 三列。纯文字评论请走老方法（列走默认值）。
