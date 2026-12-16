@@ -87,7 +87,7 @@ public interface UserInformationMapper {
      * **/
     //把用户表信息喂给DeepSeek
     @Select("""
-    SELECT * FROM user_information
+    SELECT user_id,nickname,avatar,birthday FROM user_information
     """)
     List<Map<String,Object>> getUserInformationForDeepSeek();
 
