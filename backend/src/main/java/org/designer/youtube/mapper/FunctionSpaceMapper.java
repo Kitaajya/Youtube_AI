@@ -13,7 +13,7 @@ import java.util.Map;
  * @since 2026/12/17
  * @author Conan Doyle
  * **/
-public interface FunctionSpace {
+public interface FunctionSpaceMapper {
     /**
      * <h1>游戏中心区</h1>
      * @功能: 主要实现添加游戏、下架游戏（软下架）、修改游戏名、添加与编辑游戏介绍、决定是否上架、查看评分等功能。
