@@ -59,7 +59,7 @@ public interface FunctionSpaceMapper {
     @Update("""
     UPDATE game_center SET game_introduction=#{gameIntroduction} WHERE game_id=#{gameId}
     """)
-    int editGameIntroduction(@Param("gameId") String gameId,@Param("gameIntroduction") String gameIntroduction);
+    int editGameIntroduction(@Param("gameId") long gameId,@Param("gameIntroduction") String gameIntroduction);
     //查看游戏，不局限于自己的，其他游戏也可以看，任何人都可以通过此接口查看游戏情况
     @Select("""
     SELECT game_id, game_name, is_public, game_introduction, create_time, score, upload_count
