@@ -440,6 +440,7 @@ public class VideoService {
         return Result.success(vm.selectShortFeed(s, o, viewerId == null ? "" : viewerId));
     }
     //给这条视频下的评论点个赞，顺便显示这条评论的点赞数。评论区点赞也要通知。
+    @Transactional
     public Result<Map<String,Object>> toggleCommentLike(String me, String commentId) {
         boolean wasLiked = vm.likedByMe(me, commentId) > 0;
         if (wasLiked) {
@@ -773,10 +774,11 @@ public class VideoService {
         return ids;
     }
     /**
+     * <div>DeepSeek 虚拟用户 ID，对应 console.sql 里 INSERT 的 AI_BOT。</div>
      * DeepSeek扫描评论表，查看是否存在某条评论存在“@DeepSeek”字段，如果存在，则意味着发表评论的人在呼叫DeepSeek需要回答问题。
-     *   用到接口List<Map<String, Object>> allComments = vm.selectCommentsByIdOnlyOneArgument(videoId);
-     *   DeepSeek评论入库:Result<Map<String,Object>> addComment(String commentId,long videoId,String userId,String content,String parentId)，
-     *   DeepSeek 虚拟用户 ID，对应 console.sql 里 INSERT 的 AI_BOT
+     * 用到接口如下：
+     * @see #addComment(String, long, String, String, String)
+     *
      * **/
     private static final String DEEPSEEK_USER_ID = "AI_BOT";
 

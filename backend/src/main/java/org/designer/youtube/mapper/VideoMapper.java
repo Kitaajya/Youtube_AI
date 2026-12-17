@@ -787,7 +787,6 @@ public interface VideoMapper {
     DELETE FROM video where id=#{prohibitedVideoId}
     """)
     int deleteProhibitedVideo(@Param("prohibitedVideoId") long prohibitedVideoId);
-
     /**
      * 上传前校验：查一段文本（标题）是否包含违禁词
      * 返回命中的违禁词列表，为空则表示安全
@@ -1158,7 +1157,7 @@ public interface VideoMapper {
      * @param userId
      * @return 1 公开视频；0，隐藏视频，其他人看不见
      * <div>
-     *     注意：默认isPublic==1。如果上传视频时想要把此视频设置成隐私，可以在上传视频的页面下方勾选“仅自己可见选项”，这个选项默认是不勾选的。
+     *     注意：默认<code>isPublic==1</code>。如果上传视频时想要把此视频设置成隐私，可以在上传视频的页面下方勾选“仅自己可见选项”，这个选项默认是不勾选的。
      *      如果上传视频结束后用户想要把视频设置成隐私，仅自己可见，可以在视频下方的三个竖线（设置里）勾选“仅自己可见”
      * </div>
      *

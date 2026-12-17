@@ -171,6 +171,27 @@
             });
         }
 
+        // Cookie 与隐私偏好：和访客同意弹层共用 localStorage 的 yt_consent
+        const consentBtn = document.getElementById('set-consent');
+        const consentDesc = document.getElementById('set-consent-desc');
+        function paintConsent() {
+            if (!consentDesc) return;
+            const c = YT.getConsent ? YT.getConsent() : null;
+            if (!c) { consentDesc.textContent = '尚未作出选择，首次访问时会询问'; return; }
+            if (c.mode === 'all') { consentDesc.textContent = '已接受全部：统计、个性化内容与广告'; return; }
+            const on = [];
+            if (c.improve) on.push('改进服务');
+            if (c.ads) on.push('广告效果衡量');
+            if (c.personalize) on.push('个性化内容');
+            if (c.personalizeAds) on.push('个性化广告');
+            consentDesc.textContent = on.length ? '已自定义：' + on.join('、') : '已拒绝非必要用途，仅保留必要 Cookie';
+        }
+        paintConsent();
+        if (consentBtn) consentBtn.onclick = () => {
+            if (YT.openPrivacySettings) YT.openPrivacySettings();
+        };
+        window.addEventListener('yt-consent-change', paintConsent);
+
         // 主题：null = 跟随系统
         let theme = 'system';
         try {

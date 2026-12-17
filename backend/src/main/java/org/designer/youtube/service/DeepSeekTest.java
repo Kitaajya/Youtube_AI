@@ -1,14 +1,19 @@
 package org.designer.youtube.service;
 
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
 @Service
 public class DeepSeekTest{
     private final ChatClient client;
-    public DeepSeekTest(ChatClient.Builder c){
+    private final InitializingBean initializingBean;
+
+    public DeepSeekTest(ChatClient.Builder c, @Qualifier("entityManagerFactory") InitializingBean initializingBean){
         this.client=c.build();
+        this.initializingBean = initializingBean;
     }
     public String ask(String question){
         //客户端->提示词->用户问题->回答->内容

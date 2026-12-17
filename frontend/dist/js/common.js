@@ -759,6 +759,7 @@ const YT = (() => {
         const isHistory = page === 'history.html';
         const isShorts = page === 'shorts.html';
         const isReports = page === 'reports.html';
+        const isGame = page === 'game.html';
         const item = (icon, label, opts) => {
             opts = opts || {};
             let h = '<a class="sb-item' + (opts.active ? ' active' : '') + '"';
@@ -773,6 +774,7 @@ const YT = (() => {
             + item(IC.subs, '订阅', { href: 'profile.html' })
             + item(IC.you, '你', { href: 'profile.html', active: isYou })
             + item(IC.history, '历史', { href: 'history.html', active: isHistory })
+            + item(IC.grid, '游戏中心', { href: 'game.html', active: isGame })
             + '</div>';
         const more = ['科技', '美食', '旅行', '电影', '军事'].map(c =>
             item(IC.grid, c, { href: 'index.html?q=' + encodeURIComponent(c) })).join('');
@@ -788,7 +790,7 @@ const YT = (() => {
             + '<div class="sb-sec"><div class="sb-h">探索</div>'
             + item(IC.music, '音乐', { href: 'index.html?q=' + encodeURIComponent('音乐') })
             + item(IC.gaming, '游戏', { href: 'index.html?q=' + encodeURIComponent('游戏') })
-            + item(IC.grid, 'Playables', { toast: 'Playables 暂未开放' })
+            + item(IC.grid, '游戏中心', { href: 'game.html', active: isGame })
             + '<a class="sb-item" id="yt-sb-more">' + IC.chev + '<span class="sb-lbl">显示更多</span></a>'
             + '<div class="sb-more-items" id="yt-sb-more-list">' + more + '</div>'
             + '</div>'
@@ -1430,9 +1432,274 @@ const YT = (() => {
         return { syncPanel: positionPanel };
     }
 
+    // ---------- 访客隐私与网站规范：Cookie / 数据使用同意 ----------
+    // 未登录访客每次进入页面都先全屏询问（类似 YouTube「Before you continue」）。
+    // 之前的选择仍记在 localStorage 的 yt_consent，用来给偏好开关预填；但不再用它跳过弹层。
+    // 登录用户不弹出，但可在设置页「管理隐私设置」里随时更改。
+    const CONSENT_KEY = 'yt_consent';
+    const CONSENT_VERSION = 1;
+    const CONSENT_SKIP = ['privacy.html', 'terms.html'];   // 文档页不挡，保证访客能把规范读完
+    const CONSENT_OPTS = [
+        { k: 'improve', name: '开发和改进新服务', desc: '用于了解功能的使用情况，帮助我们改进现有功能并开发新服务。' },
+        { k: 'ads', name: '投放广告并衡量广告效果', desc: '用于衡量广告的展示与效果，不用于展示个性化广告。' },
+        { k: 'personalize', name: '展示个性化内容', desc: '根据您的观看与搜索记录推荐视频，并定制您的首页。' },
+        { k: 'personalizeAds', name: '展示个性化广告', desc: '根据您的活动和兴趣展示更相关的广告。' }
+    ];
+
+    const CONSENT_CSS = `
+html.yt-consent-lock, html.yt-consent-lock body { overflow: hidden; }
+.yt-consent { position: fixed; inset: 0; z-index: 100000; overflow: auto; background: var(--bg); color: var(--text-primary); font-family: "Roboto", -apple-system, "Microsoft YaHei", sans-serif; animation: yt-cs-in .22s ease both; }
+.yt-consent * { box-sizing: border-box; }
+.yt-consent-inner { max-width: 960px; margin: 0 auto; padding: 22px 32px 40px; }
+.yt-consent-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 42px; flex-wrap: wrap; }
+.yt-consent-brand { display: flex; align-items: center; gap: 5px; font-size: 20px; font-weight: 700; letter-spacing: -.3px; }
+.yt-consent-brand svg { display: block; flex: 0 0 auto; }
+.yt-consent-brand .cc { font-size: 10px; font-weight: 500; color: var(--text-tertiary); align-self: flex-start; margin-top: 2px; }
+.yt-consent-brand em { font-style: normal; font-size: 13px; font-weight: 400; color: var(--text-tertiary); margin-left: 12px; }
+.yt-consent-top-actions { display: flex; align-items: center; gap: 18px; font-size: 14px; color: var(--text-secondary); }
+.yt-consent-top-actions a { color: var(--link); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.yt-consent-top-actions a:hover { text-decoration: underline; }
+.yt-consent-top-actions button { border: 0; background: transparent; color: var(--text-secondary); font: inherit; cursor: pointer; padding: 4px 6px; }
+.yt-consent-top-actions button:hover { color: var(--text-primary); }
+.yt-consent-title { font-size: 32px; font-weight: 600; margin: 0 0 26px; letter-spacing: -.3px; line-height: 1.3; }
+.yt-consent-lead { font-size: 15px; line-height: 1.75; margin: 0 0 18px; color: var(--text-primary); }
+.yt-consent-list { list-style: none; margin: 0 0 22px; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.yt-consent-list li { display: flex; align-items: flex-start; gap: 16px; font-size: 15px; line-height: 1.65; color: var(--text-primary); }
+.yt-consent-list .ic { flex: 0 0 24px; width: 24px; height: 24px; margin-top: 1px; opacity: .95; }
+.yt-consent-note { font-size: 13.5px; line-height: 1.8; color: var(--text-secondary); margin: 0 0 14px; }
+.yt-consent-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 30px; flex-wrap: wrap; }
+.yt-cs-btn { height: 40px; padding: 0 24px; border-radius: 20px; border: 1px solid transparent; font-size: 14px; font-weight: 500; cursor: pointer; font-family: inherit; transition: background .15s, opacity .15s; }
+.yt-cs-btn.soft { background: var(--surface-2); color: var(--text-primary); }
+.yt-cs-btn.soft:hover { background: var(--surface-3); }
+.yt-cs-btn.primary { background: var(--inverse-bg); color: var(--inverse-fg); }
+.yt-cs-btn.primary:hover { opacity: .86; }
+.yt-cs-btn:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.yt-consent-foot { display: flex; align-items: center; gap: 10px; margin-top: 32px; font-size: 13px; color: var(--text-secondary); flex-wrap: wrap; }
+.yt-consent-foot a, .yt-consent-foot button { color: var(--text-secondary); background: transparent; border: 0; padding: 0; font: inherit; text-decoration: none; cursor: pointer; }
+.yt-consent-foot a:hover, .yt-consent-foot button:hover { color: var(--text-primary); text-decoration: underline; }
+.yt-consent-foot .sep { opacity: .5; }
+.yt-cs-prefs { list-style: none; margin: 6px 0 0; padding: 0; }
+.yt-cs-pref { display: flex; align-items: flex-start; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--divider); }
+.yt-cs-pref:last-child { border-bottom: 0; }
+.yt-cs-pref .txt { flex: 1; min-width: 0; }
+.yt-cs-pref .nm { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+.yt-cs-pref .locked-tag { font-size: 12px; font-weight: 400; color: var(--text-tertiary); margin-left: 8px; }
+.yt-cs-pref .ds { font-size: 13px; line-height: 1.65; color: var(--text-secondary); }
+.yt-cs-switch { position: relative; display: inline-block; width: 40px; height: 22px; flex: 0 0 40px; margin-top: 1px; }
+.yt-cs-switch input { position: absolute; opacity: 0; width: 0; height: 0; }
+.yt-cs-slider { position: absolute; inset: 0; border-radius: 11px; background: var(--surface-3); cursor: pointer; transition: background .18s; }
+.yt-cs-slider::before { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .18s; }
+.yt-cs-switch input:checked + .yt-cs-slider { background: var(--link); }
+.yt-cs-switch input:checked + .yt-cs-slider::before { transform: translateX(18px); }
+.yt-cs-switch input:focus-visible + .yt-cs-slider { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.yt-cs-switch input:disabled + .yt-cs-slider { cursor: not-allowed; opacity: .6; }
+@keyframes yt-cs-in { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width: 640px) {
+    .yt-consent-inner { padding: 16px 18px 28px; }
+    .yt-consent-top { margin-bottom: 26px; }
+    .yt-consent-title { font-size: 24px; }
+    .yt-consent-actions { justify-content: stretch; }
+    .yt-consent-actions .yt-cs-btn { flex: 1 1 auto; padding: 0 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .yt-consent { animation: none; } }
+`;
+
+    const CONSENT_IC = {
+        shield: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5l8 3v6c0 4.9-3.4 9.2-8 10.9-4.6-1.7-8-6-8-10.9v-6l8-3z"/><path d="M8.4 12.2l2.5 2.5 4.8-4.8"/></svg>',
+        warn: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.6L22 20H2L12 3.6z"/><path d="M12 9.5v4.6"/><circle cx="12" cy="16.9" r="1" fill="currentColor" stroke="none"/></svg>',
+        bars: '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="13" width="3.8" height="7.5" rx="1" fill="currentColor"/><rect x="10.1" y="8" width="3.8" height="12.5" rx="1" fill="currentColor"/><rect x="16.7" y="4" width="3.8" height="16.5" rx="1" fill="currentColor"/></svg>',
+        trend: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 7.5-8.5"/><path d="M15 6.5h5.5V12"/></svg>',
+        sparkle: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M11 2.8l1.9 5.4 5.4 1.9-5.4 1.9L11 17.4l-1.9-5.4L3.7 10.1l5.4-1.9L11 2.8z"/><path d="M18.6 15.2l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8.8-2.1z" fill="currentColor" stroke="none"/></svg>',
+        tag: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M3.6 12.3V4.6a1 1 0 0 1 1-1h7.7l8.3 8.3a1.4 1.4 0 0 1 0 2l-7.7 7.7a1.4 1.4 0 0 1-2 0l-7.3-7.3z"/><circle cx="8.3" cy="8.3" r="1.5" fill="currentColor" stroke="none"/></svg>',
+        globe: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 2.6 15.4 0 18M12 3c-2.6 2.6-2.6 15.4 0 18"/></svg>',
+        person: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.2" r="3.8"/><path d="M4.5 20c1.2-3.6 4-5.4 7.5-5.4S18.3 16.4 19.5 20"/></svg>'
+    };
+
+    function getConsent() {
+        try {
+            const c = JSON.parse(localStorage.getItem(CONSENT_KEY) || 'null');
+            if (!c || c.v !== CONSENT_VERSION) return null;
+            return c;
+        } catch (e) { return null; }
+    }
+    function saveConsent(pick, mode) {
+        const rec = { v: CONSENT_VERSION, mode: mode || 'custom', ts: Date.now() };
+        CONSENT_OPTS.forEach(o => { rec[o.k] = !!(pick && pick[o.k]); });
+        try { localStorage.setItem(CONSENT_KEY, JSON.stringify(rec)); } catch (e) { /* 隐私模式忽略 */ }
+        // 给页面留一个可观测的标记：以后推荐/广告逻辑可以读它决定是否走个性化
+        try { document.documentElement.setAttribute('data-consent', rec.personalize ? 'personalized' : 'standard'); } catch (e) { }
+        return rec;
+    }
+
+    function consentCss() {
+        if (document.getElementById('yt-consent-css')) return;
+        const st = document.createElement('style');
+        st.id = 'yt-consent-css';
+        st.textContent = CONSENT_CSS;
+        document.head.appendChild(st);
+    }
+
+    // manual = true：从设置页「管理隐私设置」打开，直接进偏好页，已有选择时可关闭
+    function openConsent(manual) {
+        consentCss();
+        const existing = getConsent();
+        const manualMode = !!manual && !!existing;
+        const state = existing
+            ? { improve: !!existing.improve, ads: !!existing.ads, personalize: !!existing.personalize, personalizeAds: !!existing.personalizeAds }
+            : { improve: true, ads: true, personalize: true, personalizeAds: true };
+
+        let mask = document.getElementById('yt-consent');
+        if (!mask) {
+            mask = document.createElement('div');
+            mask.id = 'yt-consent';
+            mask.className = 'yt-consent';
+            mask.setAttribute('role', 'dialog');
+            mask.setAttribute('aria-modal', 'true');
+            mask.setAttribute('aria-labelledby', 'yt-consent-title');
+            document.body.appendChild(mask);
+        }
+        document.documentElement.classList.add('yt-consent-lock');
+
+        function brandTop() {
+            const right = manualMode
+                ? '<button type="button" data-act="close" aria-label="关闭">✕ 关闭</button>'
+                : `<span style="display:inline-flex;align-items:center;gap:5px;">${CONSENT_IC.globe}中文（简体）</span>
+                   <a href="login.html">${CONSENT_IC.person}登录</a>`;
+            return `<div class="yt-consent-top">
+                <div class="yt-consent-brand">
+                    <svg viewBox="0 0 90 20" height="20" aria-hidden="true"><path d="M27.97 3.12A3.51 3.51 0 0 0 25.5.64C23.27.07 14.6.07 14.6.07S5.93.07 3.7.64A3.51 3.51 0 0 0 1.23 3.12C.66 5.35.66 10 .66 10s0 4.65.57 6.88a3.51 3.51 0 0 0 2.47 2.48c2.23.57 10.9.57 10.9.57s8.67 0 10.9-.57a3.51 3.51 0 0 0 2.47-2.48c.57-2.23.57-6.88.57-6.88s0-4.65-.57-6.88z" fill="#FF0000"/><path d="M11.73 14.29L19.06 10l-7.33-4.29z" fill="#fff"/></svg>
+                    <span>YouTube</span><sup class="cc">CN</sup><em>视频社区 · 隐私与规范</em>
+                </div>
+                <div class="yt-consent-top-actions">${right}</div>
+            </div>`;
+        }
+        function foot() {
+            return `<div class="yt-consent-foot">
+                <a href="privacy.html" target="_blank" rel="noopener">隐私权政策</a><span class="sep">·</span>
+                <a href="terms.html" target="_blank" rel="noopener">服务条款</a><span class="sep">·</span>
+                <button type="button" data-act="prefs">隐私设置</button>
+            </div>`;
+        }
+
+        function renderIntro() {
+            mask.innerHTML = `<div class="yt-consent-inner">
+                ${brandTop()}
+                <h1 class="yt-consent-title" id="yt-consent-title">在您继续使用 YouTube 之前</h1>
+                <p class="yt-consent-lead">我们使用 Cookie 和数据（包括 IP 地址），以便：</p>
+                <ul class="yt-consent-list">
+                    <li>${CONSENT_IC.shield}<span>提供并维护 YouTube 服务</span></li>
+                    <li>${CONSENT_IC.warn}<span>跟踪服务中断情况，并防范垃圾信息、欺诈和滥用行为</span></li>
+                    <li>${CONSENT_IC.bars}<span>衡量受众参与度和网站统计信息，以了解服务的使用情况并提升服务质量</span></li>
+                </ul>
+                <p class="yt-consent-lead">如果您选择“全部接受”，我们还会使用 Cookie 和数据（包括 IP 地址），以便：</p>
+                <ul class="yt-consent-list">
+                    <li>${CONSENT_IC.trend}<span>开发和改进新服务</span></li>
+                    <li>${CONSENT_IC.bars}<span>投放广告并衡量广告效果</span></li>
+                    <li>${CONSENT_IC.sparkle}<span>根据您的设置展示个性化内容</span></li>
+                    <li>${CONSENT_IC.tag}<span>根据您的设置展示个性化广告</span></li>
+                </ul>
+                <p class="yt-consent-note">如果您选择“全部拒绝”，我们不会将这些 Cookie 或 IP 地址用于上述其他用途。</p>
+                <p class="yt-consent-note">非个性化内容和广告会受您当前观看的内容和您所在位置（广告投放基于大致位置）等因素影响。个性化内容和广告还可能包括视频推荐、定制的首页，以及根据过往活动（例如您观看的视频和搜索的内容）定制的广告。在适当情况下，我们还会使用 Cookie 和数据来调整体验，使其适合您的年龄段。</p>
+                <p class="yt-consent-note">选择“更多选项”可查看更多信息，包括管理隐私设置的详情。您也可以随时通过页面底部的“隐私设置”更改偏好。</p>
+                <div class="yt-consent-actions">
+                    <button type="button" class="yt-cs-btn soft" data-act="reject">全部拒绝</button>
+                    <button type="button" class="yt-cs-btn primary" data-act="accept">全部接受</button>
+                    <button type="button" class="yt-cs-btn soft" data-act="prefs">更多选项</button>
+                </div>
+                ${foot()}
+            </div>`;
+        }
+
+        function renderPrefs() {
+            const row = (name, desc, key, checked, locked) => `
+                <li class="yt-cs-pref${locked ? ' locked' : ''}">
+                    <div class="txt">
+                        <div class="nm">${esc(name)}${locked ? '<span class="locked-tag">始终启用</span>' : ''}</div>
+                        <div class="ds">${esc(desc)}</div>
+                    </div>
+                    <label class="yt-cs-switch" title="${locked ? '必要的 Cookie 无法关闭' : esc(name)}">
+                        <input type="checkbox" data-k="${key}" ${locked ? 'checked disabled' : (checked ? 'checked' : '')} aria-label="${esc(name)}">
+                        <span class="yt-cs-slider"></span>
+                    </label>
+                </li>`;
+            mask.innerHTML = `<div class="yt-consent-inner">
+                ${brandTop()}
+                <h1 class="yt-consent-title" id="yt-consent-title">隐私设置</h1>
+                <p class="yt-consent-lead">您可以选择是否允许我们使用 Cookie 和数据（包括 IP 地址）用于以下用途。必要的 Cookie 始终启用，用于维持网站基本功能、保障安全并防范滥用行为。</p>
+                <ul class="yt-cs-prefs">
+                    ${row('必要：提供并维护服务', '用于登录状态维持、偏好保存、安全防护，以及基本的站点流量统计。此项无法关闭。', 'necessary', true, true)}
+                    ${CONSENT_OPTS.map(o => row(o.name, o.desc, o.k, state[o.k], false)).join('')}
+                </ul>
+                <div class="yt-consent-actions">
+                    <button type="button" class="yt-cs-btn soft" data-act="back">返回</button>
+                    <button type="button" class="yt-cs-btn soft" data-act="reject">全部拒绝</button>
+                    <button type="button" class="yt-cs-btn primary" data-act="save">保存选择</button>
+                </div>
+                ${foot()}
+            </div>`;
+        }
+
+        function collect() {
+            if (!mask.querySelector('.yt-cs-prefs')) return;
+            mask.querySelectorAll('input[data-k]').forEach(inp => {
+                const k = inp.dataset.k;
+                if (CONSENT_OPTS.some(o => o.k === k)) state[k] = !!inp.checked;
+            });
+        }
+        function closeMask() {
+            const m = document.getElementById('yt-consent');
+            if (m) m.remove();
+            document.documentElement.classList.remove('yt-consent-lock');
+        }
+        function finish(pick, mode) {
+            saveConsent(pick, mode);
+            closeMask();
+            try { window.dispatchEvent(new CustomEvent('yt-consent-change')); } catch (e) { /* 旧浏览器忽略 */ }
+        }
+
+        mask.onclick = e => {
+            const btn = e.target.closest('[data-act]');
+            if (!btn) return;
+            const act = btn.dataset.act;
+            if (act === 'accept') finish({ improve: true, ads: true, personalize: true, personalizeAds: true }, 'all');
+            else if (act === 'reject') finish({}, 'reject');
+            else if (act === 'close') closeMask();
+            else if (act === 'prefs') { collect(); renderPrefs(); }
+            else if (act === 'back') {
+                collect();
+                if (manualMode) closeMask();   // 从设置页打开的偏好页，「返回」等于取消
+                else renderIntro();            // 访客强制弹层：返回到介绍页，必须做出选择
+            }
+            else if (act === 'save') {
+                collect();
+                const all = CONSENT_OPTS.every(o => state[o.k]);
+                const none = CONSENT_OPTS.every(o => !state[o.k]);
+                finish(state, all ? 'all' : none ? 'reject' : 'custom');
+            }
+        };
+
+        if (manualMode) renderPrefs(); else renderIntro();
+        try { mask.focus({ preventScroll: true }); } catch (e) { }
+    }
+
+    function maybeShowConsent() {
+        // 未登录就每次进入页面都弹（不因上次的选择而跳过）；已登录用户不弹
+        if (user()) return;
+        const page = location.pathname.replace(/^.*\//, '') || 'index.html';
+        if (CONSENT_SKIP.indexOf(page) >= 0) return;
+        openConsent(false);
+    }
+    document.addEventListener('DOMContentLoaded', maybeShowConsent);
+    // 已保存过选择的访客：把标记同步到 html，供个性化逻辑读取
+    (function () {
+        const c = getConsent();
+        if (c) { try { document.documentElement.setAttribute('data-consent', c.personalize ? 'personalized' : 'standard'); } catch (e) { } }
+    })();
+
     return { api, randId, user, requireLogin, logout, esc, pick, mediaUrl, thumb, timeAgo, fmtNum,
         fmtFull, toast, safeFrom, currentPath, FROM_KEY, IC, todayMD, isBirthdayToday, birthdayOf,
         avatarHtml, myAvatar, refreshMyAvatar, commentEmoji, renderRich,
+        getConsent, openPrivacySettings: () => openConsent(true),
         markSearchable, makeDraggable, isPrivateVideo, markPrivateVideo };})();
 //截止2026/10/16/8:34，我已经修复了通知红点bug，以上的红点bug注释作废
 //2026/10/21/14:48 修复通知图标丢失及文字重复问题

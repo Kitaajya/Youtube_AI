@@ -21,6 +21,9 @@ const PAGES = [
     'reports',
     'accounts',
     'settings',
+    'privacy',
+    'terms',
+    'game',
 ];
 
 const input = Object.fromEntries(
