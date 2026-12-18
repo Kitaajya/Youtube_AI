@@ -1,4 +1,4 @@
-/* ===== 在线算法刷题平台（题库练习 + 模拟考试 + 代码判题）=====
+/* ===== 在线算法刷题平台（题库练习 + 模拟考试 + 代码判题 + LeetCode 风格工作台）=====
  * 依赖：YT（common.js 的 api / toast / esc / user / requireLogin）、CodeMirror 5（本地 vendor）
  * 页面：algorithm.html
  */
@@ -25,11 +25,11 @@
         'C#': 'text/x-csharp'
     };
     const LANG_HINT = {
-        'Python': 'Python 3，读取 sys.stdin / input()，向 stdout 输出',
-        'C++': 'g++ -O2 -std=c++14，标准输入输出',
-        'C': 'gcc -O2 -std=c11，标准输入输出',
-        'Java': 'javac 编译，类名必须为 Main，包含 main 方法',
-        'C#': '.NET，static void Main() 入口（类名任意）'
+        'Python': 'python -X utf8 · 独立进程',
+        'C++': 'g++ -O2 · 独立进程',
+        'C': 'gcc -O2 · 独立进程',
+        'Java': '类名必须为 Main',
+        'C#': 'dotnet · class Program'
     };
     const TPL = {
         'Python': `import sys
@@ -103,7 +103,10 @@ class Program {
         remain: 0,
         timer: null,
         running: false,
-        editor: null
+        editor: null,
+        dtab: 'desc',
+        descFont: 14,
+        consoleOpen: true
     };
 
     let loadingCode = false;
@@ -143,20 +146,30 @@ class Program {
     }
     function setBusy(busy, text) {
         S.running = busy;
-        $('algo-run').disabled = busy;
-        $('algo-submit').disabled = busy;
-        if (busy) $('algo-result').innerHTML = `<div class="algo-loading-box">⏳ ${YT.esc(text || '正在处理…')}</div>`;
+        const runBtn = $('algo-run'), subBtn = $('algo-submit');
+        if (runBtn) runBtn.disabled = busy;
+        if (subBtn) subBtn.disabled = busy;
+        if (busy) {
+            setConsoleOpen(true);
+            $('algo-result').innerHTML = `<div class="lc-res-loading">⏳ ${YT.esc(text || '正在处理…')}</div>`;
+        }
     }
 
     // ===================== 草稿 =====================
+    function setSaveState(text) {
+        const el = $('algo-save-state');
+        if (el) el.textContent = text;
+    }
     function saveDraftNow() {
         if (!S.currentQid || !S.editor) return;
         const key = String(S.currentQid);
         if (!drafts[key]) drafts[key] = {};
         drafts[key][S.lang] = S.editor.getValue();
         try { localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts)); } catch (e) { /* 存储满 / 隐私模式忽略 */ }
+        setSaveState('已存储');
     }
     function scheduleSaveDraft() {
+        setSaveState('保存中…');
         clearTimeout(draftTimer);
         draftTimer = setTimeout(saveDraftNow, 250);
     }
@@ -166,6 +179,7 @@ class Program {
         S.view = v;
         $('algo-home').hidden = v !== 'home';
         $('algo-solve').hidden = v !== 'solve';
+        document.body.classList.toggle('algo-solving', v === 'solve');
         window.scrollTo(0, 0);
     }
 
@@ -392,6 +406,11 @@ class Program {
             if (loadingCode) return;
             scheduleSaveDraft();
         });
+        S.editor.on('cursorActivity', function () {
+            const c = S.editor.getCursor();
+            const el = $('algo-cursor-pos');
+            if (el) el.textContent = `行 ${c.line + 1}, 列 ${c.ch + 1}`;
+        });
         $('algo-lang-hint').textContent = LANG_HINT.Python;
     }
 
@@ -405,6 +424,11 @@ class Program {
         S.editor.setOption('mode', LANG_MODE[S.lang] || 'text/plain');
         $('algo-lang-hint').textContent = LANG_HINT[S.lang] || '';
         setTimeout(function () { S.editor.refresh(); }, 0);
+    }
+
+    function applyDescFont() {
+        const el = $('algo-desc-scroll');
+        if (el) el.style.setProperty('--lc-desc-fs', S.descFont + 'px');
     }
 
     function onLanguageChange() {
@@ -423,10 +447,78 @@ class Program {
         S.editor.focus();
     }
 
+    // ===================== 题面排版（把纯文本题面排成 LeetCode 风格） =====================
+    function decorateInline(escaped) {
+        // 把含数字 / 比较符的括号约束（如 （1 ≤ n ≤ 100））渲染成行内代码块
+        return escaped.replace(/（([^（）]{1, 90})）/g, function (m, inner) {
+            return /[0-9≤≥≠<>]/.test(inner) ? `（<code class="lc-ic">${inner}</code>）` : m;
+        });
+    }
+    function parseProblemSections(text) {
+        const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+        const labelMap = { '题目描述': 'desc', '输入格式': 'input', '输出格式': 'output', '示例输入': 'sampleIn', '示例输出': 'sampleOut' };
+        const secs = [];
+        let cur = null, buf = [];
+        const flush = () => { if (cur) secs.push({ type: cur, lines: buf.slice() }); };
+        lines.forEach(raw => {
+            const t = raw.trim();
+            const m = t.match(/^(题目描述|输入格式|输出格式|示例输入|示例输出)[：:]\s*$/);
+            if (m) { flush(); cur = labelMap[m[1]]; buf = []; return; }
+            if (cur) buf.push(raw.replace(/\s+$/, ''));
+        });
+        flush();
+        return secs;
+    }
+    function toParagraphs(lines) {
+        const parts = [];
+        let cur = [];
+        lines.forEach(l => {
+            if (!l.trim()) { if (cur.length) { parts.push(cur.join('\n')); cur = []; } }
+            else cur.push(l);
+        });
+        if (cur.length) parts.push(cur.join('\n'));
+        return parts;
+    }
+    function renderSample(sample) {
+        let out = '<div class="lc-sample"><div class="lc-sample-title">示例 1：</div>';
+        if (sample.in != null) out += `<div class="lc-sample-row"><span class="lc-k">输入：</span><code class="lc-ic block">${YT.esc(sample.in)}</code></div>`;
+        if (sample.out != null) out += `<div class="lc-sample-row"><span class="lc-k">输出：</span><code class="lc-ic block">${YT.esc(sample.out)}</code></div>`;
+        out += '</div>';
+        return out;
+    }
+    function formatProblemText(text) {
+        const secs = parseProblemSections(text);
+        if (!secs.length) {
+            return `<p class="lc-p">${decorateInline(YT.esc(String(text || '')))}</p>`;
+        }
+        const labelOf = { input: '输入格式：', output: '输出格式：' };
+        let html = '';
+        let sample = null;
+        const flushSample = () => { if (sample) { html += renderSample(sample); sample = null; } };
+        secs.forEach(sec => {
+            if (sec.type === 'sampleIn' || sec.type === 'sampleOut') {
+                if (!sample) sample = { in: null, out: null };
+                const val = sec.lines.join('\n').replace(/^\n+|\n+$/g, '');
+                if (sec.type === 'sampleIn') sample.in = val; else sample.out = val;
+                return;
+            }
+            flushSample();
+            if (sec.type === 'desc') {
+                html += '<div class="lc-sec">' + toParagraphs(sec.lines).map(p => `<p class="lc-p">${decorateInline(YT.esc(p))}</p>`).join('') + '</div>';
+            } else {
+                html += `<div class="lc-sec"><div class="lc-sec-h">${labelOf[sec.type] || ''}</div>`
+                    + toParagraphs(sec.lines).map(p => `<p class="lc-p">${decorateInline(YT.esc(p))}</p>`).join('') + '</div>';
+            }
+        });
+        flushSample();
+        return html;
+    }
+
     // ===================== 做题页 =====================
     async function openProblem(id, examQ) {
         if (S.running) { toast('当前有代码正在运行，请稍候'); return; }
         if (examQ && !S.exam) { toast('考试已结束'); switchTab('exam'); return; }
+        if (S.currentQid && S.editor) saveDraftNow();
         let res;
         try {
             res = await YT.api.get('/api/algorithm/detail', { id: id, userId: uid() });
@@ -445,58 +537,69 @@ class Program {
     }
 
     function updateBanner() {
-        const banner = $('algo-exam-banner');
-        if (!S.examId || !S.exam) { banner.hidden = true; return; }
-        banner.hidden = false;
+        const chip = $('algo-exam-banner');
+        if (!chip) return;
+        if (!S.examId || !S.exam) { chip.hidden = true; return; }
+        chip.hidden = false;
         const qs = S.exam.questions || [];
         const idx = qs.findIndex(q => Number(q.question_id) === Number(S.currentQid));
         const q = S.examQ || (idx >= 0 ? qs[idx] : null);
-        const parts = ['🎯 模拟考试'];
-        if (idx >= 0) parts.push(`第 ${idx + 1} 题`);
-        if (q) parts.push(`本题 ${q.score} 分`);
-        parts.push(`当前总分 ${Number(S.exam.score) || 0} / 11`);
-        $('algo-exam-banner-text').textContent = parts.join(' · ');
+        let text = '模拟考试';
+        if (idx >= 0) text += ` · 第 ${idx + 1}/${qs.length} 题`;
+        if (q) text += ` · 本题 ${Number(q.score) || 0} 分`;
+        text += ` · 总分 ${Number(S.exam.score) || 0}/11`;
+        $('algo-exam-banner-text').textContent = text;
         updateCountdown();
+    }
+
+    function renderSolveHead(p) {
+        const inExam = !!S.examId && !!S.exam;
+        const examQ = S.examQ;
+        const solved = Number(p.solved) === 1;
+        let stateChip = '';
+        if (inExam) {
+            const gained = examQ && Number(examQ.user_score) > 0;
+            stateChip = `<span class="lc-chip lc-chip-state${gained ? ' done' : ''}" id="algo-extra-badge">${gained ? '本题已得分 +' + Number(examQ.user_score) : '本题 ' + (examQ ? Number(examQ.score) : '') + ' 分'}</span>`;
+        } else if (solved) {
+            stateChip = '<span class="lc-chip lc-chip-state done" id="algo-extra-badge">✓ 已通过</span>';
+        }
+        $('algo-desc-head').innerHTML = `
+            <h2 class="lc-prob-title"><span class="lc-prob-no">${Number(p.question_no)}.</span> ${YT.esc(p.title)}</h2>
+            <div class="lc-chips">
+                <span class="lc-diff lc-diff-${p.difficulty}">${DIFF_NAME[p.difficulty] || '未知'}</span>
+                ${stateChip}
+                <span class="lc-chip">时间限制 ${Number(p.time_limit)} ms</span>
+                <span class="lc-chip">内存限制 ${Number(p.memory_limit)} MB</span>
+                <span class="lc-chip">${Number(p.testcase_count)} 组随机用例</span>
+            </div>`;
     }
 
     function renderSolveView() {
         const p = S.problem;
         if (!p) return;
         const inExam = !!S.examId && !!S.exam;
-        $('algo-back').textContent = inExam ? '← 返回考试' : '← 返回题库';
-        const banner = $('algo-exam-banner');
-        banner.hidden = !inExam;
-        if (inExam) updateBanner();
+        $('algo-back-text').textContent = inExam ? '返回考试' : '题库';
+        $('algo-top-title').textContent = `${Number(p.question_no)}. ${p.title}${inExam ? ' · 模拟考试' : ''}`;
+        renderSolveHead(p);
+        $('algo-desc-body').innerHTML = formatProblemText(p.question_text || '');
+        $('algo-desc-info').textContent = inExam
+            ? '考试模式 · 每题仅首次 AC 计分 · 隐藏用例不公开'
+            : `${Number(p.testcase_count)} 组随机用例 · 提交时运行全部用例`;
+        updateBanner();
+        updateNavButtons();
 
-        const solved = Number(p.solved) === 1;
-        const examQ = S.examQ;
-        const gained = inExam && examQ && Number(examQ.user_score) > 0;
-        let extraBadge = '';
-        if (inExam) {
-            extraBadge = `<span class="algo-badge diff-2" id="algo-extra-badge">${gained ? '本题已得分 +' + examQ.user_score : '本题 ' + (examQ ? examQ.score : '') + ' 分'}</span>`;
-        } else if (solved) {
-            extraBadge = '<span class="algo-badge ok" id="algo-extra-badge">已通过</span>';
-        }
-
-        $('algo-desc-head').innerHTML = `
-            <div class="algo-prob-title">
-                <span class="algo-prob-no">#${pad2(Number(p.question_no))}</span>
-                <h2>${YT.esc(p.title)}</h2>
-            </div>
-            <div class="algo-prob-meta">
-                <span class="algo-badge diff-${p.difficulty}">${DIFF_NAME[p.difficulty] || '未知'}</span>
-                ${extraBadge}
-                <span>时间限制 ${Number(p.time_limit)} ms</span>
-                <span>内存限制 ${Number(p.memory_limit)} MB</span>
-                <span>${Number(p.testcase_count)} 组用例</span>
-            </div>`;
-        $('algo-desc-body').innerHTML = `<pre class="algo-problem-text">${YT.esc(p.question_text || '')}</pre>`;
-        $('algo-desc-body').scrollTop = 0;
+        switchDescTab('desc');
+        applyDescFont();
 
         S.lang = $('algo-lang').value || 'Python';
         loadCodeForCurrent();
         $('algo-custom-input').value = '';
-        $('algo-result').innerHTML = '';
+        $('algo-result').innerHTML = '<div class="lc-res-empty">点击右上角「运行」用随机用例或自定义输入自测，点击「提交」进行全量判题。</div>';
+        setConsoleOpen(true);
+        setConsoleZoom(false);
+        setSaveState('已存储');
+        const cp = $('algo-cursor-pos');
+        if (cp) cp.textContent = '行 1, 列 1';
     }
 
     function goBack() {
@@ -507,6 +610,105 @@ class Program {
         } else {
             showView('home');
             switchTab('practice');
+        }
+    }
+
+    // ===================== 上一题 / 下一题 / 随机 =====================
+    function navList() {
+        if (S.examId && S.exam) {
+            return (S.exam.questions || []).map(q => ({ id: Number(q.question_id), examQ: q }));
+        }
+        return (S.problems || []).map(p => ({ id: Number(p.id), examQ: null }));
+    }
+    function updateNavButtons() {
+        const list = navList();
+        const idx = list.findIndex(x => x.id === Number(S.currentQid));
+        const prev = $('algo-prev'), next = $('algo-next'), rnd = $('algo-random');
+        if (prev) prev.disabled = idx <= 0;
+        if (next) next.disabled = idx < 0 || idx >= list.length - 1;
+        if (rnd) rnd.disabled = list.length <= 1;
+    }
+    async function navigateProblem(step) {
+        if (S.running) { toast('当前有代码正在运行，请稍候'); return; }
+        const list = navList();
+        const idx = list.findIndex(x => x.id === Number(S.currentQid));
+        const n = idx + step;
+        if (idx < 0 || n < 0 || n >= list.length) return;
+        await openProblem(list[n].id, list[n].examQ);
+    }
+    async function openRandomProblem() {
+        if (S.running) { toast('当前有代码正在运行，请稍候'); return; }
+        const pool = navList().filter(x => x.id !== Number(S.currentQid));
+        if (!pool.length) return;
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        await openProblem(pick.id, pick.examQ);
+    }
+
+    // ===================== 左面板：题目描述 / 本题提交记录 =====================
+    function switchDescTab(tab) {
+        S.dtab = tab;
+        document.querySelectorAll('.lc-dtab').forEach(b => b.classList.toggle('active', b.dataset.dtab === tab));
+        $('algo-dtab-desc').hidden = tab !== 'desc';
+        $('algo-dtab-subs').hidden = tab !== 'subs';
+        $('algo-desc-scroll').scrollTop = 0;
+        if (tab === 'subs') loadProblemSubs();
+    }
+
+    async function loadProblemSubs() {
+        const box = $('algo-dtab-subs');
+        if (!box) return;
+        if (!YT.user()) {
+            box.innerHTML = '<div class="lc-tab-empty">登录后查看本题的提交记录。<a href="login.html">去登录</a></div>';
+            return;
+        }
+        box.innerHTML = '<div class="lc-tab-empty">正在加载本题提交记录…</div>';
+        try {
+            const res = await YT.api.get('/api/algorithm/submissions', {
+                userId: uid(), questionId: S.currentQid, limit: 50
+            });
+            if (!box.isConnected) return;
+            if (!res.success) { box.innerHTML = `<div class="lc-tab-empty">${YT.esc(res.message || '加载失败')}</div>`; return; }
+            const rows = res.data || [];
+            if (!rows.length) { box.innerHTML = '<div class="lc-tab-empty">本题还没有提交记录，写点代码试试吧。</div>'; return; }
+            box.innerHTML = `<div class="lc-subs-list">${rows.map(s => {
+                const st = s.status === 'AC' ? 'ok' : s.status === 'TLE' ? 'warn' : 'bad';
+                const v = VERDICT[s.status] || [s.status || '未知'];
+                const extra = Number(s.mode) === 2 ? ('考试' + (Number(s.score) ? ' · ' + Number(s.score) + ' 分' : '')) : '练习';
+                return `<div class="lc-sub-item">
+                    <span class="lc-sub-status ${st}">${YT.esc(v[0])}</span>
+                    <span class="lc-sub-title">${YT.esc(s.language)} · ${extra}</span>
+                    <span class="lc-sub-date">${YT.esc(fmtTime(s.submit_time))}</span>
+                </div>`;
+            }).join('')}</div>`;
+        } catch (e) {
+            box.innerHTML = `<div class="lc-tab-empty">请求失败：${YT.esc(e.message)}</div>`;
+        }
+    }
+
+    // ===================== 右面板：控制台 / 专注 =====================
+    function setConsoleOpen(open) {
+        S.consoleOpen = !!open;
+        const c = $('algo-console');
+        if (c) c.classList.toggle('collapsed', !S.consoleOpen);
+        const t = $('algo-console-toggle');
+        if (t) t.setAttribute('aria-expanded', String(S.consoleOpen));
+        const rail = $('algo-console-rail');
+        if (rail) rail.classList.toggle('active', S.consoleOpen);
+        if (S.editor && S.view === 'solve') {
+            setTimeout(function () { try { S.editor.refresh(); } catch (e) { /* ignore */ } }, 20);
+        }
+    }
+
+    function setConsoleZoom(on) {
+        const root = $('algo-solve');
+        const btn = $('algo-focus');
+        if (root) root.classList.toggle('lc-zoom', !!on);
+        if (btn) {
+            btn.classList.toggle('on', !!on);
+            btn.title = on ? '退出专注模式：显示题目面板' : '专注模式：隐藏题目面板';
+        }
+        if (S.editor && S.view === 'solve') {
+            setTimeout(function () { try { S.editor.refresh(); } catch (e) { /* ignore */ } }, 20);
         }
     }
 
@@ -533,33 +735,34 @@ class Program {
     }
 
     function renderRunResult(d) {
+        let html;
         if (d.mode === 'custom') {
-            let html = `<div class="algo-res-head">${verdictPill(d.status)}<span class="algo-res-meta">自定义输入运行 · 用时 ${Number(d.time_ms) || 0} ms</span></div>`;
+            html = `<div class="algo-res-head">${verdictPill(d.status)}<span class="algo-res-meta">自定义输入运行 · 用时 ${Number(d.time_ms) || 0} ms</span></div>`;
             if (d.status === 'CE') {
                 html += block('编译信息', d.compile_message || '编译失败');
             } else {
                 html += block('程序输出', (d.stdout && d.stdout.length) ? d.stdout : '（无输出）');
                 if (d.stderr && d.stderr.trim()) html += block('错误输出', d.stderr);
             }
-            $('algo-result').innerHTML = html;
-            return;
-        }
-        let html = `<div class="algo-res-head">${verdictPill(d.status)}<span class="algo-res-meta">随机自测：通过 ${Number(d.passed) || 0} / ${Number(d.total) || 0} 组用例 · 用时 ${Number(d.time_ms) || 0} ms</span></div>`;
-        if (d.status === 'CE') {
-            html += block('编译信息', d.compile_message || '编译失败');
-        }
-        if (d.fail) {
-            html += `<div class="algo-fail-note">第 ${Number(d.fail.index) || 1} 组用例未通过：</div>`;
-            html += `<div class="algo-fail-grid">
-                ${block('输入', d.fail.input)}
-                ${block('期望输出', d.fail.expected)}
-                ${block('你的输出', (d.fail.actual && d.fail.actual.length) ? d.fail.actual : '（无输出）')}
-                ${d.fail.stderr && d.fail.stderr.trim() ? block('错误输出', d.fail.stderr) : ''}
-            </div>`;
-        } else if (d.status === 'AC') {
-            html += `<div class="algo-ok-note">随机抽取的 ${Number(d.total) || 0} 组用例全部通过。点击「提交代码」后会运行全部 ${S.problem ? Number(S.problem.testcase_count) : ''} 组用例并记录成绩。</div>`;
+        } else {
+            html = `<div class="algo-res-head">${verdictPill(d.status)}<span class="algo-res-meta">随机自测：通过 ${Number(d.passed) || 0} / ${Number(d.total) || 0} 组用例 · 用时 ${Number(d.time_ms) || 0} ms</span></div>`;
+            if (d.status === 'CE') {
+                html += block('编译信息', d.compile_message || '编译失败');
+            }
+            if (d.fail) {
+                html += `<div class="algo-fail-note">第 ${Number(d.fail.index) || 1} 组用例未通过：</div>`;
+                html += `<div class="algo-fail-grid">
+                    ${block('输入', d.fail.input)}
+                    ${block('期望输出', d.fail.expected)}
+                    ${block('你的输出', (d.fail.actual && d.fail.actual.length) ? d.fail.actual : '（无输出）')}
+                    ${d.fail.stderr && d.fail.stderr.trim() ? block('错误输出', d.fail.stderr) : ''}
+                </div>`;
+            } else if (d.status === 'AC') {
+                html += `<div class="algo-ok-note">随机抽取的 ${Number(d.total) || 0} 组用例全部通过。点击右上角「提交」后会运行全部 ${S.problem ? Number(S.problem.testcase_count) : ''} 组用例并记录成绩。</div>`;
+            }
         }
         $('algo-result').innerHTML = html;
+        setConsoleOpen(true);
     }
 
     function applyExamSubmitResult(d) {
@@ -619,9 +822,10 @@ class Program {
             }
         } else {
             const why = d.status === 'WA' ? '答案错误' : d.status === 'TLE' ? '运行超时' : '运行时错误';
-            html += `<div class="algo-fail-note">第 ${Number(d.fail_index) || 1} 组测试用例未通过（${why}）。隐藏测试用例不会公开，可以用「运行测试」自查。</div>`;
+            html += `<div class="algo-fail-note">第 ${Number(d.fail_index) || 1} 组测试用例未通过（${why}）。隐藏测试用例不会公开，可以用「运行」自查。</div>`;
         }
         $('algo-result').innerHTML = html;
+        setConsoleOpen(true);
     }
 
     // ===================== 模拟考试 =====================
@@ -763,7 +967,7 @@ class Program {
         }
     }
 
-    // ===================== 提交记录 =====================
+    // ===================== 提交记录（首页 tab） =====================
     async function renderSubsTab() {
         const pane = $('algo-pane-subs');
         if (!YT.user()) {
@@ -796,7 +1000,7 @@ class Program {
 
     // ===================== 事件绑定 =====================
     function bindEvents() {
-        // 标签页
+        // 首页标签页
         $('algo-tabs').addEventListener('click', e => {
             const b = e.target.closest('.algo-tab');
             if (b) switchTab(b.dataset.tab);
@@ -827,11 +1031,30 @@ class Program {
             if (row) openProblem(Number(row.dataset.id), null);
         });
 
-        // 返回
+        // 顶部工具栏
         $('algo-back').addEventListener('click', goBack);
         $('algo-banner-finish').addEventListener('click', finishExam);
+        $('algo-prev').addEventListener('click', () => navigateProblem(-1));
+        $('algo-next').addEventListener('click', () => navigateProblem(1));
+        $('algo-random').addEventListener('click', openRandomProblem);
+        $('algo-run').addEventListener('click', runTest);
+        $('algo-submit').addEventListener('click', submitCode);
 
-        // 语言 / 重置模板
+        // 题面 / 本题提交记录 标签
+        $('algo-desc-tabs').addEventListener('click', e => {
+            const b = e.target.closest('.lc-dtab');
+            if (b) switchDescTab(b.dataset.dtab);
+        });
+        $('algo-font-dec').addEventListener('click', () => {
+            S.descFont = Math.max(12, S.descFont - 1);
+            applyDescFont();
+        });
+        $('algo-font-inc').addEventListener('click', () => {
+            S.descFont = Math.min(20, S.descFont + 1);
+            applyDescFont();
+        });
+
+        // 编辑器工具栏
         $('algo-lang').addEventListener('change', onLanguageChange);
         $('algo-reset-code').addEventListener('click', () => {
             if (!confirm(`确定用 ${S.lang} 的初始代码模板替换当前编辑器里的内容吗？`)) return;
@@ -841,10 +1064,13 @@ class Program {
             saveDraftNow();
             toast('已恢复初始模板');
         });
+        $('algo-focus').addEventListener('click', () => {
+            setConsoleZoom(!$('algo-solve').classList.contains('lc-zoom'));
+        });
 
-        // 运行 / 提交
-        $('algo-run').addEventListener('click', runTest);
-        $('algo-submit').addEventListener('click', submitCode);
+        // 测试结果控制台
+        $('algo-console-head').addEventListener('click', () => setConsoleOpen(!S.consoleOpen));
+        $('algo-console-rail').addEventListener('click', () => setConsoleOpen(!S.consoleOpen));
 
         // 考试面板事件代理
         $('algo-pane-exam').addEventListener('click', e => {

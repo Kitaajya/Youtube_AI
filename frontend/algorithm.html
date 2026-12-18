@@ -1,17 +1,16 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>算法刷题 · YouTube</title>
     <link rel="stylesheet" href="css/vars.css">
-    <script>(function(){try{var s=localStorage.getItem('yt-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
     <link rel="stylesheet" href="css/dark.css">
     <link rel="stylesheet" href="css/style.css?v=26">
     <link rel="stylesheet" href="vendor/codemirror/lib/codemirror.css">
-    <link rel="stylesheet" href="css/algorithm.css?v=2">
+    <link rel="stylesheet" href="css/algorithm.css?v=3">
 </head>
-<body>
+<body class="algo-page">
     <div id="app-header"></div>
 
     <main class="yt-main algo-main">
@@ -57,56 +56,134 @@
             <div id="algo-pane-subs" hidden></div>
         </section>
 
-        <!-- ===== 做题视图 ===== -->
+        <!-- ===== 做题视图（LeetCode 风格全屏工作台）===== -->
         <section id="algo-solve" hidden>
-            <div class="algo-solve-top">
-                <button type="button" class="btn sm algo-back" id="algo-back">← 返回题库</button>
-                <div id="algo-exam-banner" class="algo-exam-banner" hidden>
-                    <span id="algo-exam-banner-text"></span>
-                    <span class="algo-exam-timer">⏱ <b class="algo-countdown">--:--</b></span>
-                    <button type="button" class="btn sm primary" id="algo-banner-finish">交卷</button>
+            <!-- 顶部工具栏 -->
+            <header class="lc-topbar">
+                <div class="lc-tb-left">
+                    <button type="button" id="algo-back" class="lc-tb-back" title="返回题库 / 考试">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                        <span id="algo-back-text">题库</span>
+                    </button>
+                    <span class="lc-tb-sep" aria-hidden="true"></span>
+                    <button type="button" id="algo-prev" class="lc-tb-icon" title="上一题" aria-label="上一题">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+                    </button>
+                    <button type="button" id="algo-next" class="lc-tb-icon" title="下一题" aria-label="下一题">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+                    </button>
+                    <button type="button" id="algo-random" class="lc-tb-icon" title="随机一题" aria-label="随机一题">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+                    </button>
+                    <div class="lc-tb-title" id="algo-top-title"></div>
                 </div>
-            </div>
+                <div class="lc-tb-right">
+                    <div id="algo-exam-banner" class="lc-exam-chip" hidden>
+                        <span class="lc-exam-dot" aria-hidden="true"></span>
+                        <span id="algo-exam-banner-text" class="lc-exam-text"></span>
+                        <span class="lc-timer">
+                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                            <b class="algo-countdown">--:--</b>
+                        </span>
+                        <button type="button" class="lc-btn lc-finish" id="algo-banner-finish">交卷</button>
+                    </div>
+                    <button type="button" id="algo-run" class="lc-btn lc-run" title="运行测试（Ctrl+'）">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                        <span>运行</span>
+                    </button>
+                    <button type="button" id="algo-submit" class="lc-btn lc-submit" title="提交代码（Ctrl+Enter）">提交</button>
+                </div>
+            </header>
 
-            <div class="algo-solve-grid">
-                <aside class="algo-desc-panel">
-                    <div id="algo-desc-head"></div>
-                    <div id="algo-desc-body" class="algo-desc-body"></div>
+            <div class="lc-body">
+                <div class="lc-split">
+                    <!-- 左：题面 / 本题提交记录 -->
+                    <aside class="lc-pane lc-desc-pane">
+                        <div class="lc-desc-tabs" id="algo-desc-tabs">
+                            <button type="button" class="lc-dtab active" data-dtab="desc">
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+                                题目描述
+                            </button>
+                            <button type="button" class="lc-dtab" data-dtab="subs">
+                                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                                提交记录
+                            </button>
+                        </div>
+                        <div class="lc-desc-scroll" id="algo-desc-scroll">
+                            <div id="algo-dtab-desc">
+                                <div id="algo-desc-head" class="lc-desc-head"></div>
+                                <div id="algo-desc-body" class="lc-desc-content"></div>
+                            </div>
+                            <div id="algo-dtab-subs" class="lc-prob-subs" hidden></div>
+                        </div>
+                        <div class="lc-desc-foot">
+                            <div class="lc-desc-foot-left">
+                                <button type="button" id="algo-font-dec" class="lc-mini-btn" title="减小题面字号">A-</button>
+                                <button type="button" id="algo-font-inc" class="lc-mini-btn" title="增大题面字号">A+</button>
+                            </div>
+                            <span class="lc-desc-info" id="algo-desc-info">运行随机构造测试用例判题</span>
+                        </div>
+                    </aside>
+
+                    <!-- 右：编辑器 + 测试结果 -->
+                    <section class="lc-pane lc-work" id="algo-work">
+                        <div class="lc-work-head">
+                            <div class="lc-work-title"><span class="lc-ico-code" aria-hidden="true">&lt;/&gt;</span> 代码</div>
+                            <div class="lc-work-tools">
+                                <select id="algo-lang" title="编程语言" aria-label="编程语言">
+                                    <option value="Python">Python</option>
+                                    <option value="C++">C++</option>
+                                    <option value="C">C</option>
+                                    <option value="Java">Java</option>
+                                    <option value="C#">C#</option>
+                                </select>
+                                <span class="lc-lang-hint" id="algo-lang-hint"></span>
+                                <span class="lc-grow"></span>
+                                <button type="button" class="lc-tool-btn" id="algo-reset-code" title="恢复当前语言的初始代码模板" aria-label="重置模板">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
+                                </button>
+                                <button type="button" class="lc-tool-btn" id="algo-focus" title="专注模式：隐藏题目面板" aria-label="专注模式">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="lc-editor-wrap"><div id="algo-editor"></div></div>
+                        <div class="lc-editor-status">
+                            <span id="algo-save-state">已存储</span>
+                            <span id="algo-cursor-pos">行 1, 列 1</span>
+                        </div>
+
+                        <div class="lc-console" id="algo-console">
+                            <div class="lc-console-head" id="algo-console-head">
+                                <div class="lc-console-title">
+                                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                                    测试结果
+                                </div>
+                                <button type="button" class="lc-console-toggle" id="algo-console-toggle" title="折叠 / 展开测试结果" aria-label="折叠或展开测试结果" aria-expanded="true">
+                                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                                </button>
+                            </div>
+                            <div class="lc-console-body" id="algo-console-body">
+                                <div class="lc-custom">
+                                    <label for="algo-custom-input">自定义输入 <em>可选 · 留空则随机抽取 3 组用例自测</em></label>
+                                    <textarea id="algo-custom-input" rows="2" spellcheck="false" placeholder="按题目的输入格式填写，例如：1 2"></textarea>
+                                </div>
+                                <div class="algo-result" id="algo-result"></div>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+                <aside class="lc-rail">
+                    <button type="button" class="lc-rail-btn" id="algo-console-rail" title="展开 / 收起测试结果">
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                        <span>测试结果</span>
+                    </button>
                 </aside>
-
-                <section class="algo-code-panel">
-                    <div class="algo-code-bar">
-                        <label for="algo-lang" class="algo-lang-label">语言</label>
-                        <select id="algo-lang" title="编程语言">
-                            <option value="Python">Python</option>
-                            <option value="C++">C++</option>
-                            <option value="C">C</option>
-                            <option value="Java">Java</option>
-                            <option value="C#">C#</option>
-                        </select>
-                        <span class="algo-lang-hint" id="algo-lang-hint"></span>
-                        <button type="button" class="btn sm" id="algo-reset-code" title="恢复当前语言的初始代码模板">重置模板</button>
-                    </div>
-
-                    <div class="algo-editor-wrap"><div id="algo-editor"></div></div>
-
-                    <div class="algo-code-actions">
-                        <button type="button" class="btn sm" id="algo-run" title="运行测试（Ctrl+'）">▶ 运行测试</button>
-                        <button type="button" class="btn sm primary" id="algo-submit" title="提交代码（Ctrl+Enter）">提交代码</button>
-                    </div>
-
-                    <div class="algo-custom">
-                        <label for="algo-custom-input">自定义输入（可选）</label>
-                        <textarea id="algo-custom-input" rows="2" placeholder="留空则随机抽取 3 组用例快速测试；填写后按你的输入运行一次，只回显程序输出" spellcheck="false"></textarea>
-                    </div>
-
-                    <div class="algo-result" id="algo-result"></div>
-                </section>
             </div>
         </section>
     </main>
 
-    <script src="js/theme.js?v=1"></script>
     <script src="js/common.js?v=42"></script>
     <script src="vendor/codemirror/lib/codemirror.js"></script>
     <script src="vendor/codemirror/mode/xml/xml.js"></script>
@@ -117,6 +194,6 @@
     <script src="vendor/codemirror/mode/python/python.js"></script>
     <script src="vendor/codemirror/addon/edit/closebrackets.js"></script>
     <script src="vendor/codemirror/addon/edit/matchbrackets.js"></script>
-    <script src="js/algorithm.js?v=2"></script>
+    <script src="js/algorithm.js?v=3"></script>
 </body>
 </html>
