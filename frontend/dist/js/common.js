@@ -514,6 +514,8 @@ const YT = (() => {
         dyn: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>',
         msg: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.5a8 8 0 0 1-8 8 8.6 8.6 0 0 1-3.4-.7L4 20.5l1.7-4.6A8 8 0 1 1 20.5 11.5z"/><path d="M8.5 11.5h7M8.5 14.5h4"/></svg>',
         grid: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
+        code: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 7.5 4 12l4.5 4.5M15.5 7.5 20 12l-4.5 4.5M13.5 5l-3 14"/></svg>',
+        algo: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9.5 10.5 12 8 14.5M13 14.5h3"/></svg>',
         search: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="M16 16l4.5 4.5"/></svg>',
         mic: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
         bell: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 4.2 1.6 5.6 1.6 5.6H4.4S6 14.2 6 10"/><path d="M10.2 19h3.6"/></svg>',
@@ -760,6 +762,9 @@ const YT = (() => {
         const isShorts = page === 'shorts.html';
         const isReports = page === 'reports.html';
         const isGame = page === 'game.html';
+        const isFunction = page === 'function.html';
+        const isStudio = page === 'studio.html';
+        const isAlgo = page === 'algorithm.html';
         const item = (icon, label, opts) => {
             opts = opts || {};
             let h = '<a class="sb-item' + (opts.active ? ' active' : '') + '"';
@@ -774,7 +779,10 @@ const YT = (() => {
             + item(IC.subs, '订阅', { href: 'profile.html' })
             + item(IC.you, '你', { href: 'profile.html', active: isYou })
             + item(IC.history, '历史', { href: 'history.html', active: isHistory })
+            + item(IC.algo, '算法刷题', { href: 'algorithm.html', active: isAlgo })
             + item(IC.grid, '游戏中心', { href: 'game.html', active: isGame })
+            + item(IC.code, '游戏工坊', { href: 'studio.html', active: isStudio })
+            + item(IC.flag, '功能空间', { href: 'function.html', active: isFunction })
             + '</div>';
         const more = ['科技', '美食', '旅行', '电影', '军事'].map(c =>
             item(IC.grid, c, { href: 'index.html?q=' + encodeURIComponent(c) })).join('');
@@ -790,7 +798,10 @@ const YT = (() => {
             + '<div class="sb-sec"><div class="sb-h">探索</div>'
             + item(IC.music, '音乐', { href: 'index.html?q=' + encodeURIComponent('音乐') })
             + item(IC.gaming, '游戏', { href: 'index.html?q=' + encodeURIComponent('游戏') })
+            + item(IC.algo, '算法刷题', { href: 'algorithm.html', active: isAlgo })
             + item(IC.grid, '游戏中心', { href: 'game.html', active: isGame })
+            + item(IC.code, '游戏工坊', { href: 'studio.html', active: isStudio })
+            + item(IC.flag, '功能空间', { href: 'function.html', active: isFunction })
             + '<a class="sb-item" id="yt-sb-more">' + IC.chev + '<span class="sb-lbl">显示更多</span></a>'
             + '<div class="sb-more-items" id="yt-sb-more-list">' + more + '</div>'
             + '</div>'

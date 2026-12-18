@@ -35,37 +35,112 @@
     function timeText(t) {
         return esc(YT.timeAgo(t) || YT.fmtFull(t) || '');
     }
+    function fmtSize(n) {
+        n = Number(n) || 0;
+        if (n >= 1024 ** 3) return (n / 1024 ** 3).toFixed(2) + ' GB';
+        if (n >= 1024 ** 2) return (n / 1024 ** 2).toFixed(1) + ' MB';
+        if (n >= 1024) return (n / 1024).toFixed(1) + ' KB';
+        return n + ' B';
+    }
     function ok(r) { return !!(r && (r.success === true || r.code === 200)); }
 
-    // ---------- 列表视图 ----------
+    // ---------- 列表视图：三栏排行榜 ----------
+    // 榜单（类似截图样式）：图标、色系、排序全部基于真实字段，不编造分类
+    const IC_FIRE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M12.6 1.2c.2 2.3 1.6 3.7 2.9 5.2 1.6 1.8 3.2 3.7 3.2 6.8a7.6 7.6 0 0 1-3.1 6.1c.3-.9.4-1.8.2-2.7-.3-1.5-1.3-2.7-2.6-3.7.1 1.6-.5 2.9-1.7 3.9-.6.5-1.3.9-2 1.5-1.1 1-1.7 2.4-1.5 4A7.7 7.7 0 0 1 4 13.2c0-2.4 1.3-4.3 2.9-6 .3 1.1 1 2 1.9 2.6C8.2 6.3 10.2 3.6 12.6 1.2z"/></svg>';
+    const IC_TROPHY = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10v4.5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4v1.6A3.4 3.4 0 0 0 7.4 11M17 6h3v1.6A3.4 3.4 0 0 1 16.6 11"/><path d="M12 13.5V17M8.5 20h7M9.5 17h5"/></svg>';
+    const IC_SPARK = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 4.9L19 9.8l-4.1 3.2 1.3 5.1L12 15.3 7.8 18.1l1.3-5.1L5 9.8l5.1-1.9L12 3z"/><path d="M19 16v4M17 18h4"/></svg>';
+
+    const BOARDS = [
+        { key: 'hot', title: '热门游戏榜', cls: 'hot', icon: IC_FIRE,
+          sort: (a, b) => (b.ups - a.ups) || (b.score - a.score) || (b.ts - a.ts) || (b.id - a.id) },
+        { key: 'top', title: '高分游戏榜', cls: 'top', icon: IC_TROPHY,
+          sort: (a, b) => (b.score - a.score) || (b.ups - a.ups) || (b.ts - a.ts) || (b.id - a.id) },
+        { key: 'new', title: '新游榜', cls: 'new', icon: IC_SPARK,
+          sort: (a, b) => (b.ts - a.ts) || (b.id - a.id) },
+    ];
+    const boardExpanded = {};     // key -> 是否展开全部
+    let allGames = [];
+
+    function normGame(g) {
+        const cover = pick(g, 'cover_path', 'coverPath') || '';
+        return {
+            id: pick(g, 'game_id', 'gameId'),
+            name: pick(g, 'game_name', 'gameName') || '',
+            coverUrl: cover ? YT.mediaUrl(cover) : '',
+            score: Number(pick(g, 'score')) || 0,
+            cnt: Number(pick(g, 'comment_count', 'commentCount')) || 0,
+            ups: Number(pick(g, 'upload_count', 'uploadCount')) || 0,
+            time: pick(g, 'create_time', 'createTime') || '',
+            ts: Date.parse(pick(g, 'create_time', 'createTime')) || 0,
+            version: pick(g, 'version') || '1.0.0',
+            pkg: pick(g, 'game_file_path', 'gameFilePath') || '',
+        };
+    }
+
+    function scoreHtml(score) {
+        const n = Math.max(0, Math.min(5, score));
+        const txt = (Math.round(n * 10) / 10).toFixed(1);
+        return `<span class="gm-score"><span class="gm-star">★</span>${esc(txt)}</span>`;
+    }
+
+    function boardHtml(b) {
+        const list = allGames.slice().sort(b.sort);
+        const expanded = !!boardExpanded[b.key];
+        const shown = expanded ? list : list.slice(0, 5);
+        const rows = shown.map((g, i) => {
+            const rank = i + 1;
+            const rcls = rank <= 3 ? ' r' + rank : '';
+            const canDl = !!g.pkg;
+            const dlCls = canDl ? (rank <= 3 ? 'gm-dl' : 'gm-dl plain') : 'gm-dl plain view';
+            const dlText = canDl ? '下载' : '查看';
+            const meta = [
+                `<span class="gm-meta-sep">·</span><span>${g.ups} 次下载</span>`,
+                `<span class="gm-meta-sep">·</span><span>v${esc(g.version)}</span>`,
+            ].join('');
+            return `<li class="gm-rank-row" data-id="${esc(g.id)}">
+                <span class="gm-rank${rcls}">${rank}</span>
+                <div class="gm-rank-thumb">${g.coverUrl
+                    ? `<img src="${esc(g.coverUrl)}" alt="" loading="lazy">`
+                    : '<span class="gm-rank-ph">🎮</span>'}</div>
+                <div class="gm-rank-info">
+                    <div class="gm-rank-name" title="${esc(g.name)}">${esc(g.name)}</div>
+                    <div class="gm-rank-meta">${scoreHtml(g.score)}${meta}</div>
+                </div>
+                <button type="button" class="${dlCls}" ${canDl ? `data-dl="${esc(g.id)}"` : ''}>${dlText}</button>
+            </li>`;
+        }).join('');
+        const moreBtn = list.length > 5
+            ? `<button type="button" class="gm-more" data-more="${b.key}">${expanded ? '收起' : '查看更多'} <span class="gm-more-arrow">${expanded ? '⌃' : '›'}</span></button>`
+            : '';
+        return `<section class="gm-board gm-board--${b.cls}" data-board="${b.key}">
+            <header class="gm-board-head">
+                <h2 class="gm-board-title"><span class="gm-board-ico">${b.icon}</span>${b.title}</h2>
+                ${moreBtn}
+            </header>
+            ${shown.length
+                ? `<ol class="gm-rank-list">${rows}</ol>`
+                : '<div class="gm-board-empty">暂无游戏</div>'}
+        </section>`;
+    }
+
+    function paintBoards() {
+        $('gm-boards').innerHTML = BOARDS.map(boardHtml).join('');
+    }
+
     async function loadList() {
         try {
             const r = await YT.api.get('/api/game/select');
             const rows = ok(r) && Array.isArray(r.data) ? r.data : [];
-            if (!rows.length) { $('game-empty').style.display = 'block'; return; }
-            $('game-grid').innerHTML = rows.map(g => {
-                const id = pick(g, 'game_id', 'gameId');
-                const name = pick(g, 'game_name', 'gameName') || '';
-                const cover = pick(g, 'cover_path', 'coverPath') || '';
-                const intro = pick(g, 'game_introduction', 'gameIntroduction') || '';
-                const score = pick(g, 'score');
-                const cnt = pick(g, 'comment_count', 'commentCount') || 0;
-                const time = pick(g, 'create_time', 'createTime') || '';
-                const coverUrl = cover ? YT.mediaUrl(cover) : '';
-                return `<article class="gm-card" data-id="${esc(id)}">
-                    <div class="gm-cover">${coverUrl ? `<img src="${esc(coverUrl)}" alt="" loading="lazy">` : '🎮'}</div>
-                    <div class="gm-name">${esc(name)}</div>
-                    <div class="gm-intro">${esc(intro)}</div>
-                    <div class="gm-meta">${stars(score)}<span>${cnt} 条评论</span><span>${timeText(time)}</span></div>
-                </article>`;
-            }).join('');
-            $('game-grid').querySelectorAll('.gm-card').forEach(el => {
-                el.addEventListener('click', () => {
-                    location.href = 'game.html?gameId=' + encodeURIComponent(el.dataset.id);
-                });
-            });
+            allGames = rows.map(normGame);
+            if (!allGames.length) {
+                $('gm-boards').innerHTML = '';
+                $('game-empty').style.display = 'block';
+                return;
+            }
+            $('game-empty').style.display = 'none';
+            paintBoards();
         } catch (e) {
-            $('game-grid').innerHTML = `<div class="empty">加载失败：${esc(e.message || e)}</div>`;
+            $('gm-boards').innerHTML = `<div class="empty">加载失败：${esc(e.message || e)}</div>`;
         }
     }
 
@@ -80,22 +155,94 @@
             const name = pick(g, 'game_name', 'gameName') || '';
             const score = pick(g, 'score');
             const cnt = pick(g, 'comment_count', 'commentCount') || 0;
+            const ups = pick(g, 'upload_count', 'uploadCount') || 0;
             const time = pick(g, 'create_time', 'createTime') || '';
             const intro = pick(g, 'game_introduction', 'gameIntroduction') || '';
+            const version = pick(g, 'version') || '1.0.0';
+            const pkg = pick(g, 'game_file_path', 'gameFilePath') || '';
+            const pkgSize = pick(g, 'file_size', 'fileSize');
             const videoUrl = video ? YT.mediaUrl(video) : '';
             const coverUrl = cover ? YT.mediaUrl(cover) : '';
+            const isHtml = /\.html?$/i.test(pkg);   // 单文件网页游戏（如游戏工坊发布的作品）可在线试玩
+            const dlLabel = pkg
+                ? ('下载游戏' + (pkgSize ? '（' + fmtSize(pkgSize) + '）' : ''))
+                : '暂无可下载的游戏包';
+            const actions = pkg
+                ? (isHtml ? '<button type="button" class="btn sm primary" id="gm-play">▶ 在线试玩</button>' : '')
+                  + `<button type="button" class="btn sm${isHtml ? '' : ' primary'}" id="gm-download">${esc(dlLabel)}</button>`
+                : `<button type="button" class="btn sm primary" disabled title="该游戏暂未上传游戏包">${esc(dlLabel)}</button>`;
             $('gm-detail').innerHTML = `
                 <div class="gm-hero">${videoUrl
                     ? `<video src="${esc(videoUrl)}" controls playsinline ${coverUrl ? `poster="${esc(coverUrl)}"` : ''}></video>`
                     : (coverUrl ? `<img src="${esc(coverUrl)}" alt="">` : '')}</div>
                 <div class="gm-body">
                     <h1>${esc(name)}</h1>
-                    <div class="gm-meta">${stars(score)}<span>${cnt} 条评论</span><span>上架于 ${timeText(time)}</span></div>
+                    <div class="gm-meta">${stars(score)}<span>${cnt} 条评论</span><span>${esc(ups)} 次下载</span><span>v${esc(version)}</span><span>上架于 ${timeText(time)}</span></div>
                     <div class="gm-desc">${esc(intro) || '暂无介绍'}</div>
+                    <div class="gm-actions">${actions}</div>
                 </div>`;
         } catch (e) {
             $('gm-detail').innerHTML = `<div class="empty">加载失败：${esc(e.message || e)}</div>`;
         }
+    }
+
+    // 下载游戏：/api/function/select/game 返回 downloadUrl 并让 upload_count +1，
+    // 再用隐藏 <a> 触发 /api/function/download/game 流式下载真实游戏包
+    async function downloadGame(gameId) {
+        const gid = gameId || currentGameId;
+        if (!gid) return;
+        try {
+            const r = await YT.api.get('/api/function/select/game', { gameId: gid });
+            if (!ok(r)) { YT.toast((r && r.message) || '下载失败'); return; }
+            const url = r.data && pick(r.data, 'downloadUrl', 'download_url');
+            if (!url) { YT.toast('该游戏暂未上传游戏包'); return; }
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = '';
+            a.style.display = 'none';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            YT.toast(r.message || '开始下载');
+            // 刷新当前视图，让下载次数 +1 立刻显示
+            if (currentGameId) await loadDetail(currentGameId);
+            else await loadList();
+        } catch (e) { YT.toast('下载失败：' + (e.message || e)); }
+    }
+
+    // 在线试玩：网页游戏（单文件 HTML）直接放进沙箱 iframe，由 /api/function/play/game 内联输出
+    function startPlay() {
+        if (!currentGameId) return;
+        const hero = document.querySelector('#gm-detail .gm-hero');
+        if (!hero) return;
+        if (!hero.querySelector('.gm-player')) {
+            const fr = document.createElement('iframe');
+            fr.className = 'gm-player';
+            fr.title = '在线试玩';
+            fr.setAttribute('sandbox', 'allow-scripts allow-pointer-lock allow-modals allow-popups');
+            fr.src = '/api/function/play/game?gameId=' + encodeURIComponent(currentGameId);
+            hero.appendChild(fr);
+            const close = document.createElement('button');
+            close.type = 'button';
+            close.className = 'gm-play-close';
+            close.id = 'gm-play-close';
+            close.textContent = '✕ 关闭试玩';
+            hero.appendChild(close);
+        }
+        hero.classList.add('playing');
+        const pbtn = document.querySelector('#gm-play');
+        if (pbtn) pbtn.textContent = '▶ 正在试玩…';
+    }
+    function stopPlay() {
+        const hero = document.querySelector('#gm-detail .gm-hero');
+        if (!hero) return;
+        hero.classList.remove('playing');
+        const fr = hero.querySelector('.gm-player');
+        if (fr) fr.remove();
+        const close = hero.querySelector('.gm-play-close');
+        if (close) close.remove();
+        const pbtn = document.querySelector('#gm-play');
+        if (pbtn) pbtn.textContent = '▶ 在线试玩';
     }
 
     // ---------- 评论：组织成楼中楼 ----------
@@ -206,6 +353,29 @@
 
     // ---------- 事件绑定 ----------
     $('gm-back').addEventListener('click', () => { location.href = 'game.html'; });
+    $('gm-detail').addEventListener('click', e => {
+        if (e.target.closest('#gm-download')) downloadGame(currentGameId);
+        else if (e.target.closest('#gm-play')) startPlay();
+        else if (e.target.closest('#gm-play-close')) stopPlay();
+    });
+    // 榜单：查看更多 / 下载按钮 / 整行进详情
+    $('gm-boards').addEventListener('click', e => {
+        const more = e.target.closest('[data-more]');
+        if (more) {
+            const k = more.dataset.more;
+            boardExpanded[k] = !boardExpanded[k];
+            paintBoards();
+            return;
+        }
+        const dl = e.target.closest('[data-dl]');
+        if (dl) {
+            e.stopPropagation();
+            downloadGame(dl.dataset.dl);
+            return;
+        }
+        const row = e.target.closest('.gm-rank-row');
+        if (row) location.href = 'game.html?gameId=' + encodeURIComponent(row.dataset.id);
+    });
     $('gm-cmt-submit').addEventListener('click', submitComment);
     $('gm-cmt-cancel').addEventListener('click', clearReply);
     $('gm-cmt-list').addEventListener('click', e => {

@@ -24,6 +24,9 @@ const PAGES = [
     'privacy',
     'terms',
     'game',
+    'function',
+    'studio',
+    'algorithm',
 ];
 
 const input = Object.fromEntries(
