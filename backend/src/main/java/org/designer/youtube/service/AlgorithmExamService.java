@@ -3,8 +3,11 @@ package org.designer.youtube.service;
 import lombok.RequiredArgsConstructor;
 import org.designer.youtube.common.Result;
 import org.designer.youtube.mapper.AlgorithmExam;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.ollama.OllamaChatModel;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import reactor.core.publisher.Flux;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -298,5 +301,51 @@ public class AlgorithmExamService {
     private static String abbreviate(String s, int max) {
         if (s == null) return "";
         return s.length() <= max ? s : s.substring(0, max) + "…";
+    }
+
+    /**
+     * 角色与功能：医狗客服“<code>艾米丽·黛儿</code>”，用于解答用户在刷题过程中不懂的问题。
+     * 刷题时用户可随意调用该客服。客服基于 DeepSeek 模型，且只能回答本题相关内容，
+     * 其他内容不得回复。
+     *
+     * @param questionId   问题的题号
+     * @param client       ChatClient 类的对象
+     * @param userQuestion 用户的提问
+     * @author Conan Doyle
+     * @since 2026/12/18/21:19
+     */
+    public Flux<String> solveQuestionOnAlgorithm(long questionId, ChatClient client, String userQuestion) {
+        if (client == null) return Flux.just("AI 服务暂不可用，请稍后再试");
+        if (isBlank(userQuestion)) return Flux.just("请先输入你想问的问题");
+        if (userQuestion.length() > 1000) return Flux.just("问题过长，请精简到 1000 字以内");
+
+        Map<String, Object> problem = algorithmExam.selectProblemPublic(questionId, "");
+        if (problem == null) return Flux.just("题目不存在，无法解答");
+
+        String difficulty = switch (num(problem.get("difficulty"))) {
+            case 1 -> "简单";
+            case 2 -> "中等";
+            case 3 -> "困难";
+            default -> "未知";
+        };
+        String questionText = problem.get("question_text") == null ? "" : String.valueOf(problem.get("question_text"));
+        if (questionText.length() > 4000) questionText = questionText.substring(0, 4000) + "…";
+
+        String systemPrompt = """
+                你是「艾米丽·黛儿」，一位算法刷题高手，正在陪用户做下面这一道题。
+                只回答与这道题相关的问题；无关话题、其他题目一律回复“这个问题超出本题范围，我不能回答”。
+                不知道就说不知道，不要编造题目中没有的条件或结论。
+                可以给参考代码，但必须先讲清思路、关键步骤和复杂度，不要只扔代码。
+                回答使用中文，简洁清晰。
+
+                本题信息（唯一可依据的题目内容）：
+                题号：%d
+                标题：%s
+                难度：%s
+                题面：
+                %s
+                """.formatted(questionId, String.valueOf(problem.get("title")), difficulty, questionText);
+
+        return client.prompt().system(systemPrompt).user(userQuestion).stream().content();
     }
 }
