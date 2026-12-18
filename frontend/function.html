@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>功能空间 · YouTube</title>
+    <link rel="stylesheet" href="css/vars.css">
+    <script>(function(){try{var s=localStorage.getItem('yt-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+    <link rel="stylesheet" href="css/dark.css">
+    <link rel="stylesheet" href="css/style.css?v=26">
+    <link rel="stylesheet" href="css/function.css?v=3">
+</head>
+<body>
+    <div id="app-header"></div>
+
+    <main class="yt-main fn-main">
+        <div class="fn-head">
+            <div>
+                <h1>功能空间</h1>
+                <p class="fn-sub">游戏中心 · 课堂 · YouTube 音乐</p>
+            </div>
+            <div class="fn-head-links">
+                <a class="btn sm" href="studio.html">🎮 游戏工坊</a>
+                <a class="btn sm" href="game.html">去游戏中心 →</a>
+            </div>
+        </div>
+
+        <div class="fn-tabs" id="fn-tabs">
+            <button type="button" class="fn-tab active" data-tab="game">游戏中心</button>
+            <button type="button" class="fn-tab" data-tab="class">课堂</button>
+            <button type="button" class="fn-tab" data-tab="music">YouTube 音乐</button>
+        </div>
+
+        <!-- 游戏中心 -->
+        <section data-pane="game">
+            <div class="fn-panel">
+                <h2>添加游戏</h2>
+                <form id="fn-add-form">
+                    <div class="fn-field">
+                        <label for="fn-name">游戏名</label>
+                        <input id="fn-name" maxlength="50" placeholder="最多 50 字" autocomplete="off">
+                        <span class="fn-count" id="fn-name-count">0/50</span>
+                    </div>
+                    <div class="fn-field">
+                        <label for="fn-intro">游戏简介</label>
+                        <textarea id="fn-intro" rows="4" maxlength="10000" placeholder="介绍一下这个游戏…"></textarea>
+                        <span class="fn-count" id="fn-intro-count">0/10000</span>
+                    </div>
+                    <div class="fn-field">
+                        <label for="fn-cover">封面图（可选）</label>
+                        <input id="fn-cover" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+                        <div class="fn-file-hint">支持 jpg / png / webp / gif，不超过 5MB</div>
+                        <div class="fn-cover-preview" id="fn-cover-preview" hidden></div>
+                    </div>
+                    <div class="fn-field">
+                        <label for="fn-video">宣传视频（可选）</label>
+                        <input id="fn-video" type="file" accept="video/mp4,video/webm,video/ogg,video/quicktime,.m4v">
+                        <div class="fn-file-hint">支持 mp4 / webm / mov / m4v / ogv / ogg，不超过 2GB</div>
+                    </div>
+                    <div class="fn-field">
+                        <label for="fn-package">游戏包（可选）</label>
+                        <input id="fn-package" type="file" accept=".zip,.rar,.7z,.exe,.msi,.apk,.html">
+                        <div class="fn-file-hint">支持 zip / rar / 7z / exe / msi / apk / html，不超过 2GB；上传后玩家可在游戏详情页下载，html 单文件网页游戏还支持在线试玩</div>
+                    </div>
+                    <div class="fn-field">
+                        <label for="fn-version">版本号</label>
+                        <input id="fn-version" maxlength="30" value="1.0.0" placeholder="如 1.0.0" autocomplete="off">
+                    </div>
+                    <div class="fn-progress" id="fn-progress" hidden>
+                        <div class="fn-progress-bar"><div class="fn-progress-fill" id="fn-progress-fill"></div></div>
+                        <div class="fn-progress-text" id="fn-progress-text"></div>
+                    </div>
+                    <div class="fn-form-actions">
+                        <button type="submit" class="btn primary" id="fn-add-btn">添加游戏</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="fn-panel">
+                <div class="fn-panel-head">
+                    <h2>游戏管理</h2>
+                    <button type="button" class="btn sm" id="fn-refresh">刷新</button>
+                </div>
+                <div id="fn-list" class="fn-list"></div>
+                <div class="empty" id="fn-empty" style="display:none;">还没有游戏，先在上面添加一个吧</div>
+            </div>
+        </section>
+
+        <section data-pane="class" hidden>
+            <div class="empty">课堂功能开发中，敬请期待</div>
+        </section>
+        <section data-pane="music" hidden>
+            <div class="empty">YouTube 音乐功能开发中，敬请期待</div>
+        </section>
+    </main>
+
+    <!-- 改名 / 改简介 弹窗 -->
+    <div class="fn-modal" id="fn-modal" hidden>
+        <div class="fn-modal-box" role="dialog" aria-modal="true" aria-labelledby="fn-modal-title">
+            <h3 id="fn-modal-title"></h3>
+            <div id="fn-modal-body"></div>
+            <div class="fn-modal-actions">
+                <button type="button" class="btn sm" id="fn-modal-cancel">取消</button>
+                <button type="button" class="btn sm primary" id="fn-modal-ok">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/theme.js?v=1"></script>
+    <script src="js/common.js?v=42"></script>
+    <script src="js/function.js?v=3"></script>
+</body>
+</html>

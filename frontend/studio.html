@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>游戏工坊 · 在线创作纯前端游戏</title>
+    <link rel="stylesheet" href="css/studio.css?v=2">
+    <link rel="stylesheet" href="vendor/codemirror/lib/codemirror.css">
+</head>
+<body>
+    <header class="st-top">
+        <a class="st-brand" href="game.html" title="返回游戏中心">
+            <span class="st-logo">🎮</span>
+            <span class="st-brand-name">游戏工坊<small>在线写代码 · 实时预览 · 导出独立游戏</small></span>
+        </a>
+        <div class="st-proj">
+            <label for="st-name">作品名</label>
+            <input id="st-name" type="text" maxlength="30" placeholder="我的小游戏" value="我的小游戏" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="st-top-actions">
+            <a class="st-link" href="game.html">游戏中心</a>
+            <a class="st-link" href="function.html">功能空间</a>
+            <button type="button" class="st-btn ghost" id="st-save" title="保存草稿（Ctrl+S）">保存草稿</button>
+            <button type="button" class="st-btn ghost" id="st-export" title="导出为单个独立 HTML 文件">下载 HTML</button>
+            <button type="button" class="st-btn publish" id="st-publish" title="把当前作品发布到游戏中心">🚀 发布</button>
+            <button type="button" class="st-btn primary" id="st-run" title="运行预览（Ctrl+Enter）">▶ 运行</button>
+        </div>
+    </header>
+
+    <main class="st-main" id="st-main">
+        <!-- 左侧：模板 + 编辑器 -->
+        <section class="st-left" id="st-left">
+            <div class="st-toolbar">
+                <label class="st-tpl-wrap" for="st-tpl">模板
+                    <select id="st-tpl" title="载入内置游戏模板"></select>
+                </label>
+                <span class="st-hint" id="st-status">草稿自动保存在本地浏览器</span>
+            </div>
+            <div class="st-tabs" id="st-tabs">
+                <button type="button" class="st-tab active" data-lang="html">HTML</button>
+                <button type="button" class="st-tab" data-lang="css">CSS</button>
+                <button type="button" class="st-tab" data-lang="js">JS</button>
+            </div>
+            <div class="st-editors">
+                <div class="st-editor active" data-lang="html">
+                    <textarea id="ed-html" spellcheck="false" autocomplete="off"></textarea>
+                </div>
+                <div class="st-editor" data-lang="css">
+                    <textarea id="ed-css" spellcheck="false" autocomplete="off"></textarea>
+                </div>
+                <div class="st-editor" data-lang="js">
+                    <textarea id="ed-js" spellcheck="false" autocomplete="off"></textarea>
+                </div>
+            </div>
+        </section>
+
+        <div class="st-split" id="st-split" title="拖动调整左右宽度（双击复位）"></div>
+
+        <!-- 右侧：预览 + 控制台 -->
+        <section class="st-right">
+            <div class="st-prev-bar">
+                <span class="st-prev-title">实时预览 <span class="st-dot" id="st-dot"></span></span>
+                <div class="st-sizes" id="st-sizes">
+                    <button type="button" class="st-size active" data-size="auto" title="自适应区域">自适应</button>
+                    <button type="button" class="st-size" data-size="960x620" title="桌面 960×620">桌面</button>
+                    <button type="button" class="st-size" data-size="390x680" title="手机 390×680">手机</button>
+                </div>
+                <button type="button" class="st-icon-btn" id="st-open" title="在浏览器新窗口打开">↗</button>
+                <button type="button" class="st-icon-btn" id="st-reload" title="重新运行">⟳</button>
+            </div>
+            <div class="st-prev-wrap" id="st-prev-wrap">
+                <iframe id="st-frame" title="游戏实时预览" sandbox="allow-scripts allow-pointer-lock allow-modals"></iframe>
+            </div>
+            <div class="st-console" id="st-console">
+                <div class="st-console-head">
+                    <span>控制台</span>
+                    <span class="st-console-tools">
+                        <button type="button" id="st-console-clear">清空</button>
+                        <button type="button" id="st-console-toggle">收起</button>
+                    </span>
+                </div>
+                <div class="st-console-body" id="st-console-body"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 发布到游戏中心弹窗 -->
+    <div class="st-modal" id="st-pub-modal" hidden>
+        <div class="st-modal-mask" data-close></div>
+        <div class="st-modal-card" role="dialog" aria-modal="true" aria-labelledby="st-pub-title">
+            <header class="st-modal-head">
+                <h3 id="st-pub-title">🚀 发布到游戏中心</h3>
+                <button type="button" class="st-modal-x" data-close aria-label="关闭">✕</button>
+            </header>
+
+            <div class="st-modal-body">
+                <!-- 表单态 -->
+                <div id="st-pub-form">
+                    <div class="st-pub-grid">
+                        <div class="st-pub-cover">
+                            <div class="st-pub-cover-box" id="st-pub-cover-box">
+                                <canvas id="st-pub-cover-canvas" width="640" height="360"></canvas>
+                                <img id="st-pub-cover-img" alt="封面预览" hidden>
+                            </div>
+                            <div class="st-pub-cover-ops">
+                                <label class="st-pub-file-btn" for="st-pub-cover-file">选择封面图</label>
+                                <input id="st-pub-cover-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden>
+                                <button type="button" class="st-pub-file-reset" id="st-pub-cover-reset" hidden>恢复自动封面</button>
+                            </div>
+                            <p class="st-pub-tip">不选则按作品名自动生成封面；支持 jpg/png/webp/gif，≤ 5MB</p>
+                        </div>
+                        <div class="st-pub-fields">
+                            <label class="st-pub-field">
+                                <span>游戏名称</span>
+                                <input id="st-pub-name" type="text" maxlength="50" placeholder="我的小游戏" autocomplete="off">
+                            </label>
+                            <label class="st-pub-field st-pub-field--ver">
+                                <span>版本号</span>
+                                <input id="st-pub-version" type="text" maxlength="30" value="1.0.0" placeholder="1.0.0" autocomplete="off">
+                            </label>
+                            <label class="st-pub-field st-pub-field--grow">
+                                <span>游戏简介 <em>（必填）</em></span>
+                                <textarea id="st-pub-intro" rows="5" maxlength="10000" placeholder="介绍一下玩法、操作方式、灵感来源…"></textarea>
+                            </label>
+                        </div>
+                    </div>
+                    <p class="st-pub-note">会把当前 HTML / CSS / JS 打包成单个 <code>.html</code> 文件上传，发布后立即上架到游戏中心，游客可在游戏详情页「在线试玩」或下载离线运行；之后仍可在「功能空间」里改名、换封面或下架。</p>
+                    <div class="st-pub-progress" id="st-pub-progress" hidden>
+                        <div class="st-pub-progress-bar"><i id="st-pub-progress-fill"></i></div>
+                        <span id="st-pub-progress-text">准备上传…</span>
+                    </div>
+                </div>
+
+                <!-- 成功态 -->
+                <div class="st-pub-done" id="st-pub-done" hidden>
+                    <div class="st-pub-done-ico">🎉</div>
+                    <h3>发布成功！</h3>
+                    <p id="st-pub-done-text"></p>
+                    <div class="st-pub-done-links">
+                        <a class="st-btn primary" id="st-pub-link-game" href="game.html">去游戏中心看看</a>
+                        <a class="st-btn ghost" href="function.html">在功能空间管理</a>
+                        <button type="button" class="st-btn ghost" data-close>继续创作</button>
+                    </div>
+                </div>
+            </div>
+
+            <footer class="st-modal-foot" id="st-pub-foot">
+                <button type="button" class="st-btn ghost" data-close>取消</button>
+                <button type="button" class="st-btn primary" id="st-pub-submit">确认发布</button>
+            </footer>
+        </div>
+    </div>
+
+    <div class="st-toast" id="st-toast"></div>
+
+    <!-- CodeMirror 5 本地离线资源 -->
+    <script src="vendor/codemirror/lib/codemirror.js"></script>
+    <script src="vendor/codemirror/mode/xml/xml.js"></script>
+    <script src="vendor/codemirror/mode/javascript/javascript.js"></script>
+    <script src="vendor/codemirror/mode/css/css.js"></script>
+    <script src="vendor/codemirror/mode/htmlmixed/htmlmixed.js"></script>
+    <script src="vendor/codemirror/addon/edit/closebrackets.js"></script>
+    <script src="vendor/codemirror/addon/edit/matchbrackets.js"></script>
+    <script src="js/studio-templates.js?v=1"></script>
+    <script src="js/studio.js?v=3"></script>
+</body>
+</html>

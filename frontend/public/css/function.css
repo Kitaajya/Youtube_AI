@@ -1,0 +1,88 @@
+/* ===== 功能空间（游戏中心管理） ===== */
+.fn-main { max-width: 1080px; margin: 0 auto; padding: 24px 32px 80px; }
+.fn-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.fn-head-links { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.fn-head-links .btn { text-decoration: none; }
+.fn-head h1 { font-size: 26px; font-weight: 600; color: var(--text-primary); margin: 0; }
+.fn-sub { font-size: 14px; color: var(--text-secondary); margin: 6px 0 0; }
+
+.fn-tabs { display: flex; gap: 8px; border-bottom: 1px solid var(--border); margin-bottom: 22px; flex-wrap: wrap; }
+.fn-tab { border: 0; background: transparent; color: var(--text-secondary); font: inherit; font-size: 14.5px;
+    padding: 10px 14px; border-bottom: 2px solid transparent; cursor: pointer; margin-bottom: -1px; }
+.fn-tab:hover { color: var(--text-primary); }
+.fn-tab.active { color: var(--text-primary); font-weight: 600; border-bottom-color: var(--inverse-bg); }
+
+.fn-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; margin-bottom: 22px; }
+.fn-panel h2 { font-size: 17px; font-weight: 600; color: var(--text-primary); margin: 0 0 16px; }
+.fn-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.fn-panel-head h2 { margin: 0; }
+
+.fn-field { position: relative; margin-bottom: 14px; }
+.fn-field label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 6px; }
+.fn-field input, .fn-field textarea {
+    width: 100%; box-sizing: border-box; padding: 9px 12px;
+    border: 1px solid var(--input-border); border-radius: 8px;
+    background: var(--input-bg); color: var(--text-primary); font: inherit; font-size: 14px;
+}
+.fn-field textarea { resize: vertical; min-height: 84px; line-height: 1.6; }
+.fn-field input:focus, .fn-field textarea:focus { outline: 1px solid var(--focus-ring); border-color: var(--focus-ring); }
+.fn-count { position: absolute; right: 8px; bottom: 7px; font-size: 11.5px; color: var(--text-tertiary); background: var(--input-bg); padding: 0 3px; }
+.fn-form-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+
+.fn-list { display: flex; flex-direction: column; gap: 14px; }
+.fn-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px;
+    padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); }
+.fn-item-main { min-width: 0; flex: 1; }
+.fn-item-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fn-badge { font-size: 11.5px; font-weight: 600; padding: 2px 7px; border-radius: 4px; }
+.fn-badge.on { background: rgba(26, 137, 23, .12); color: var(--ok); }
+.fn-badge.off { background: var(--surface-3); color: var(--text-secondary); }
+.fn-name { font-size: 15px; font-weight: 600; color: var(--text-primary); word-break: break-word; }
+.fn-id { font-size: 12px; color: var(--text-tertiary); }
+.fn-item-sub { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+.fn-stars { color: #f5a623; letter-spacing: 1px; font-size: 14px; }
+.fn-stars .off { color: var(--surface-3); }
+.fn-item-intro { font-size: 13.5px; line-height: 1.65; color: var(--text-secondary); margin-top: 7px;
+    white-space: pre-wrap; word-break: break-word;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.fn-item-ops { display: flex; flex-shrink: 0; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.fn-item-files { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.fn-tag { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--surface-3); color: var(--text-secondary); white-space: nowrap; }
+.fn-tag.on { background: rgba(26, 137, 23, .12); color: var(--ok); }
+
+/* 文件上传 */
+.fn-field input[type="file"] { padding: 7px 10px; cursor: pointer; }
+.fn-field input[type="file"]::file-selector-button {
+    margin-right: 10px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--surface-3); color: var(--text-primary); font: inherit; font-size: 13px; cursor: pointer;
+}
+.fn-file-hint { font-size: 12px; color: var(--text-tertiary); margin-top: 5px; line-height: 1.5; }
+.fn-cover-preview { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 8px;
+    border: 1px solid var(--border); border-radius: 10px; background: var(--bg); }
+.fn-cover-preview[hidden] { display: none; }
+.fn-cover-preview img { width: 92px; height: 56px; object-fit: cover; border-radius: 6px; background: var(--surface-3); }
+.fn-cover-preview span { font-size: 12.5px; color: var(--text-secondary); word-break: break-all; }
+
+.fn-progress { margin: 4px 0 14px; }
+.fn-progress[hidden] { display: none; }
+.fn-progress-bar { height: 8px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.fn-progress-fill { height: 100%; width: 0%; border-radius: 999px; background: var(--inverse-bg); transition: width .15s linear; }
+.fn-progress-text { margin-top: 6px; font-size: 12.5px; color: var(--text-secondary); }
+
+.fn-current-files { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; font-size: 12.5px; color: var(--text-secondary); }
+.fn-current-files span { background: var(--surface-3); border-radius: 6px; padding: 4px 9px; }
+
+/* 弹窗 */
+.fn-modal { position: fixed; inset: 0; z-index: 9999; background: rgba(0, 0, 0, .45);
+    display: flex; align-items: center; justify-content: center; padding: 20px; }
+.fn-modal[hidden] { display: none; }
+.fn-modal-box { width: min(560px, 100%); max-height: 86vh; overflow: auto; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; box-shadow: var(--shadow-menu); }
+.fn-modal-box h3 { margin: 0 0 14px; font-size: 17px; font-weight: 600; color: var(--text-primary); }
+.fn-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+
+@media (max-width: 640px) {
+    .fn-main { padding: 16px 14px 60px; }
+    .fn-item { flex-direction: column; }
+    .fn-item-ops { justify-content: flex-start; }
+}

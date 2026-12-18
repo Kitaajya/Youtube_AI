@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>算法刷题 · YouTube</title>
+    <link rel="stylesheet" href="css/vars.css">
+    <script>(function(){try{var s=localStorage.getItem('yt-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
+    <link rel="stylesheet" href="css/dark.css">
+    <link rel="stylesheet" href="css/style.css?v=26">
+    <link rel="stylesheet" href="vendor/codemirror/lib/codemirror.css">
+    <link rel="stylesheet" href="css/algorithm.css?v=2">
+</head>
+<body>
+    <div id="app-header"></div>
+
+    <main class="yt-main algo-main">
+        <!-- ===== 首页：总览 + 题库 / 考试 / 提交记录 ===== -->
+        <section id="algo-home">
+            <div class="algo-head">
+                <div>
+                    <h1>算法刷题</h1>
+                    <p class="algo-sub">在线练习 · 模拟考试 · 考试达到 4 分即可获得「游戏创作者」身份</p>
+                </div>
+                <div class="algo-head-links">
+                    <a class="btn sm" href="game.html">游戏中心</a>
+                    <a class="btn sm" href="studio.html">🎮 游戏工坊</a>
+                    <a class="btn sm" href="function.html">功能空间</a>
+                </div>
+            </div>
+
+            <div id="algo-overview"></div>
+
+            <div class="algo-tabs" id="algo-tabs">
+                <button type="button" class="algo-tab active" data-tab="practice">题库练习</button>
+                <button type="button" class="algo-tab" data-tab="exam">模拟考试</button>
+                <button type="button" class="algo-tab" data-tab="subs">提交记录</button>
+            </div>
+
+            <div id="algo-pane-practice">
+                <div class="algo-filters">
+                    <div class="algo-chips" id="algo-diff-chips">
+                        <button type="button" class="algo-chip active" data-diff="0">全部</button>
+                        <button type="button" class="algo-chip" data-diff="1">简单</button>
+                        <button type="button" class="algo-chip" data-diff="2">中等</button>
+                        <button type="button" class="algo-chip" data-diff="3">困难</button>
+                    </div>
+                    <div class="algo-search">
+                        <input id="algo-keyword" type="search" placeholder="搜索题目名称或题号…" maxlength="40" autocomplete="off">
+                        <span id="algo-count" class="algo-count"></span>
+                    </div>
+                </div>
+                <div id="algo-list" class="algo-list"></div>
+            </div>
+
+            <div id="algo-pane-exam" hidden></div>
+            <div id="algo-pane-subs" hidden></div>
+        </section>
+
+        <!-- ===== 做题视图 ===== -->
+        <section id="algo-solve" hidden>
+            <div class="algo-solve-top">
+                <button type="button" class="btn sm algo-back" id="algo-back">← 返回题库</button>
+                <div id="algo-exam-banner" class="algo-exam-banner" hidden>
+                    <span id="algo-exam-banner-text"></span>
+                    <span class="algo-exam-timer">⏱ <b class="algo-countdown">--:--</b></span>
+                    <button type="button" class="btn sm primary" id="algo-banner-finish">交卷</button>
+                </div>
+            </div>
+
+            <div class="algo-solve-grid">
+                <aside class="algo-desc-panel">
+                    <div id="algo-desc-head"></div>
+                    <div id="algo-desc-body" class="algo-desc-body"></div>
+                </aside>
+
+                <section class="algo-code-panel">
+                    <div class="algo-code-bar">
+                        <label for="algo-lang" class="algo-lang-label">语言</label>
+                        <select id="algo-lang" title="编程语言">
+                            <option value="Python">Python</option>
+                            <option value="C++">C++</option>
+                            <option value="C">C</option>
+                            <option value="Java">Java</option>
+                            <option value="C#">C#</option>
+                        </select>
+                        <span class="algo-lang-hint" id="algo-lang-hint"></span>
+                        <button type="button" class="btn sm" id="algo-reset-code" title="恢复当前语言的初始代码模板">重置模板</button>
+                    </div>
+
+                    <div class="algo-editor-wrap"><div id="algo-editor"></div></div>
+
+                    <div class="algo-code-actions">
+                        <button type="button" class="btn sm" id="algo-run" title="运行测试（Ctrl+'）">▶ 运行测试</button>
+                        <button type="button" class="btn sm primary" id="algo-submit" title="提交代码（Ctrl+Enter）">提交代码</button>
+                    </div>
+
+                    <div class="algo-custom">
+                        <label for="algo-custom-input">自定义输入（可选）</label>
+                        <textarea id="algo-custom-input" rows="2" placeholder="留空则随机抽取 3 组用例快速测试；填写后按你的输入运行一次，只回显程序输出" spellcheck="false"></textarea>
+                    </div>
+
+                    <div class="algo-result" id="algo-result"></div>
+                </section>
+            </div>
+        </section>
+    </main>
+
+    <script src="js/theme.js?v=1"></script>
+    <script src="js/common.js?v=42"></script>
+    <script src="vendor/codemirror/lib/codemirror.js"></script>
+    <script src="vendor/codemirror/mode/xml/xml.js"></script>
+    <script src="vendor/codemirror/mode/javascript/javascript.js"></script>
+    <script src="vendor/codemirror/mode/css/css.js"></script>
+    <script src="vendor/codemirror/mode/htmlmixed/htmlmixed.js"></script>
+    <script src="vendor/codemirror/mode/clike/clike.js"></script>
+    <script src="vendor/codemirror/mode/python/python.js"></script>
+    <script src="vendor/codemirror/addon/edit/closebrackets.js"></script>
+    <script src="vendor/codemirror/addon/edit/matchbrackets.js"></script>
+    <script src="js/algorithm.js?v=2"></script>
+</body>
+</html>
