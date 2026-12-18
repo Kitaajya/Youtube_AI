@@ -9,7 +9,7 @@ A video community website built from scratch, featuring a separated frontend and
 
 *This is a personal learning and practice project and is not affiliated with YouTube in any way.*
 
-The project covers a complete set of modules including AI Q\&A, video upload/playback/likes/comments, short video streams, dynamic social feeds, private messaging (including group chats), followers/following, playlists, notifications, and watch history. The frontend is a multi-page application using native HTML/CSS/JS, while the backend is built with Spring Boot + Spring AI + MyBatis + MySQL + Redis. DeepSeek configuration is included!
+The project covers a complete set of modules including AI Q\&A, video upload/playback/likes/comments, short video streams, dynamic social feeds, private messaging (including group chats), followers/following, playlists, notifications, and watch history — plus a **game creator ecosystem** (browser game studio, function-space package uploads, game center with downloads/comments and sandboxed in-browser play) and an **online algorithm practice & exam platform** (100-problem bank, five languages, randomized test generation, mock exams that grant the game-creator status). The frontend is a multi-page application using native HTML/CSS/JS, while the backend is built with Spring Boot + Spring AI + MyBatis + MySQL + Redis. DeepSeek configuration is included!
 
 ## 🖼️ Interface Preview
 
@@ -113,35 +113,63 @@ A floating assistant available on **every page**, including for guests who are n
 - Actions like video likes, video comments, replies, comment likes, and follows will write to the `notification` table.
 - Top bar bell button + unread red dot. Frontend uses 5-second long polling. The dropdown panel displays the notification list, and opening the panel marks them as read.
 
+### 🎮 Game Studio, Function Space & Game Center
+
+- **Creator-Gated Publishing**: only users with `user_information.is_game_creator = 1` (granted by passing the algorithm exam, see below) can publish games through `/api/function/*`; everyone else can browse, download, play and comment.
+- **Game Studio (`studio.html`)**: browser-based editor for single-file HTML5 games, powered by locally vendored CodeMirror 5 (works offline). Built-in templates, live preview in a sandboxed iframe, auto-saved drafts, export to `.html`, and one-click **Publish**: optionally upload a cover, otherwise a 640×360 gradient cover is generated on canvas, the game is bundled into `GameName.html`, uploaded as a package, registered via `/add/game`, and put on shelf.
+- **Function Space (`function.html`)**: management view for creators and the upload/registration endpoints: cover, promo video and game package uploads (`multipart`), version tracking, rename/edit intro, publish / unpublish, and cleanup of replaced files.
+- **Package Storage & Download**: packages are stored under `game.storage.dir`, never statically exposed. `/select/game` returns a download URL, file size and increments the download counter; `/download/game` streams the package as an attachment with a UTF-8 filename (`游戏名.ext`).
+- **Sandboxed In-Browser Play**: `.html` / `.htm` packages (e.g. studio exports) get a "Play online" button on the game detail page. `/play/game` inlines the file with `Content-Security-Policy: sandbox allow-scripts allow-pointer-lock allow-modals allow-popups` — scripts and canvas run in an opaque origin that cannot read site cookies/storage or call site APIs.
+- **Game Comments**: nested comments (`parent_id` self-reference) per game with edit/delete, comment counts, 13-char random `comment_id`, and cascade deletion when the game or user is removed.
+
+### 🧮 Online Algorithm Practice & Exam Platform
+
+- **Problem Bank**: 100 problems (55 easy / 30 medium / 15 hard) seeded by `sql/14_algorithm_bank.sql`; each row stores a Python random-test generator (`gen`) and a Python reference solution (`sol`) as JSON in `question_answer`. Filter by difficulty (easy/medium/hard) or search by title / problem number.
+- **Five Languages**: C, C++, Java, C#, Python with starter templates; drafts are auto-saved per problem × language in `localStorage`; Ctrl+Enter submits, Ctrl+' runs.
+- **Random Test Cases on Every Run**: the per-problem `testcase_count` (10–20 in the seeded bank) is generated fresh for every judge run. `AlgorithmJudgeService` spawns a Python harness that `exec`s `gen` with Python's `random` and captures stdin, then `exec`s `sol` with that input to get the expected output; cases are base64-encoded as `input\toutput` so any characters in test data are safe.
+- **Isolated Compile & Run**: each submission gets its own temp directory; C/C++ use `gcc/g++ -O2`, Java uses `javac -encoding UTF-8` + `java -Xmx… -cp . Main` (class name must be `Main`), C# uses a generated `app.csproj` (`net10.0`) + `dotnet build -c Release` + `dotnet out/app.dll`, Python runs `python -X utf8 -I main.py`. Timeouts add a small per-language startup allowance (C/C++ 300 ms, Python 700 ms, Java/C# 1100 ms), kill the process tree (`taskkill /F /T`), cap output at 128 KB, and return `AC / WA / TLE / RE / CE` with cleaned compile messages. Output comparison normalizes line endings, trailing whitespace and surrounding blank lines.
+- **Quick Self-Test vs Full Submit**: `/run` with `customInput` just executes once and echoes stdout/stderr (no comparison); without it, runs `min(3, testcase_count)` random cases and reports the first failure with input/expected/actual. `/submit` runs all cases and never exposes hidden test data.
+- **Mock Exam**: `/exam/start` draws 2 easy + 1 medium + 1 hard questions (scores 2, 2, 3, 4 → 11 total) with a 60-minute countdown; an unfinished, non-expired exam is reused instead of creating a new one. Only the **first AC** per question awards its score (re-submitting does not double-score). The exam tab shows countdown, total score, per-question state and history; the page auto-submits at 0. Expired exams are lazily settled (`status = 2`) on the next overview/current/history call, and the partial score still counts.
+- **Game Creator Gate**: exam total ≥ 4 points marks the exam passed and sets `user_information.is_game_creator = 1` (idempotent; timeout settlement backfills it too), unlocking game publishing in the studio/function space.
 
 ## 🛠 Tech Stack
 
 | Layer           | Technology                                                                |
 | --------------- | ------------------------------------------------------------------------- |
 | **AI Engine**   | Spring AI · Ollama / DeepSeek API (SSE Streaming Response)                |
-| Backend         | Java 17 · Spring Boot 3.x · Spring MVC                                    |
+| Backend         | Java 21 · Spring Boot 4.x · Spring MVC                                    |
 | **Cache Layer** | Redis (StringRedisTemplate for like interception and counting)            |
 | Persistence     | MyBatis (Annotation SQL) · MySQL 8 (InnoDB / utf8mb4)                     |
 | Frontend        | Native HTML / CSS / JavaScript (Multi-page), Vite for dev proxy and build |
+| Editor          | CodeMirror 5 (vendored offline under `frontend/public/vendor/codemirror`) |
+| Judge Engine    | Python 3 harness + local toolchains: MinGW `gcc/g++`, JDK `javac/java`, `dotnet` (C#), `python` |
 | Others          | Lombok · Multipart File Storage · Caffeine (Local Cache)                  |
 
 ## 🚀 Quick Start
 
 ### Requirements
 
-- JDK 17+
+- JDK 21+
 - Node.js 18+ (Frontend Vite dev server and build)
 - MySQL 8.0+
 - Redis (for the Like module)
 - Spring AI supported model environment (e.g., local Ollama running deepseek-r1:8b / qwen2.5-coder, or configured API Key)
+- Python 3.8+ (the algorithm judge harness; also the Python submission interpreter)
+- Judge toolchains (only needed for the algorithm platform): `gcc` / `g++` for C/C++, a JDK for Java, and the .NET SDK (`dotnet`, target framework configured by `algorithm.judge.dotnet.tfm`, default `net10.0`) for C#
 
 ### 1. Initialize Database
 
 Execute the scripts in the `sql/` directory in filename order to create the `youtube` database and all tables:
 
 ```bash
-mysql -u root -p < sql/01_schema.sql        # Create tables
-mysql -u root -p < sql/02_fix_collation.sql # Fix collation
+mysql -u root -p < sql/01_schema.sql                # Base tables
+mysql -u root -p < sql/02_fix_collation.sql         # Fix collation
+# Also run 03 ... 13, 13b, 14 in filename order, in particular:
+mysql -u root -p < sql/11_game_center.sql           # Game center table
+mysql -u root -p < sql/12_game_comment.sql          # Game comments table
+mysql -u root -p < sql/13_game_upload.sql           # Package/version columns on game_center
+mysql -u root -p < sql/13b_algorithm_platform.sql   # algorithm / exam_record / exam_question / submission + is_game_creator
+mysql -u root -p < sql/14_algorithm_bank.sql        # 100 seeded algorithm problems (after 13b)
 ```
 
 ### 2. Modify Configuration
@@ -158,12 +186,22 @@ spring.datasource.password=YOUR_DB_PASSWORD
 spring.data.redis.host=localhost
 spring.data.redis.port=6379
 
-# Video File Storage Directory (Needs to be created in advance)
+# Video & game package storage directories (created in advance; packages are not statically exposed)
 video.storage.dir=D:/videos/Video_Bilibili_Practice/videos
+game.storage.dir=D:/videos/Video_Bilibili_Practice/games
 
 # Spring AI Configuration (Example for local Ollama)
 spring.ai.ollama.base-url=http://localhost:11434
 spring.ai.ollama.chat.model=deepseek-r1:8b
+
+# Online Judge toolchain (Windows example uses Dev-Cpp MinGW64; others resolve from PATH)
+algorithm.judge.gcc=E:/DevCpp/Dev-Cpp 5.11/Dev-Cpp/MinGW64/bin/gcc.exe
+algorithm.judge.gpp=E:/DevCpp/Dev-Cpp 5.11/Dev-Cpp/MinGW64/bin/g++.exe
+algorithm.judge.javac=javac
+algorithm.judge.java=java
+algorithm.judge.python=python
+algorithm.judge.dotnet=dotnet
+algorithm.judge.dotnet.tfm=net10.0
 ```
 
 ### 3. Launch (Separated Frontend & Backend)
@@ -205,7 +243,8 @@ npm run build                 # Output goes to frontend/dist
 ## 📁 Project Structure
 
 ```text
-├── sql/                            # Database schema and fix scripts
+├── sql/                            # Database scripts (01..14; 13b = algorithm DDL, 14 = problem bank)
+│   └── algorithm_seed.py           # Generator/validator for the 100-problem bank (emits 14_algorithm_bank.sql)
 ├── LICENSE                         # Open Source License
 ├── README.md                       # Project Documentation
 ├── startYoutubeAI-分离版.bat        # One-click startup (Separated Version, Recommended)
@@ -228,14 +267,22 @@ npm run build                 # Output goes to frontend/dist
 │       │   │   │   ├── DeepSeekController.java         # AI Chat and Data Analysis routing
 │       │   │   │   ├── DeepSeekCustomerServiceController.java # Smart Customer Service (streaming + history)
 │       │   │   │   ├── CaptchaController.java          # Image Captcha generation and validation
-│       │   │   │   └── RedisController.java            # Redis connectivity test
+│       │   │   │   ├── RedisController.java            # Redis connectivity test
+│       │   │   │   ├── FunctionSpaceController.java    # Game center: upload/publish/play/download (function space)
+│       │   │   │   ├── GameController.java             # Public game list and details
+│       │   │   │   ├── GameCommentController.java      # Game comments and nested replies
+│       │   │   │   └── AlgorithmExamController.java    # Algorithm practice and mock exam API
 │       │   │   ├── entity/                   # Database entities (User, Video, PrivateMessage...)
 │       │   │   ├── mapper/                   # MyBatis annotation SQL interfaces (No XML)
-│       │   │   │   ├── UserInformationMapper.java      # User, Follow, Prohibited words
+│       │   │   │   ├── UserInformationMapper.java      # User, Follow, Prohibited words, is_game_creator
 │       │   │   │   ├── VideoMapper.java                # Video, Comment, Like, Playlist, Notification, History
 │       │   │   │   ├── DynamicMapper.java              # Feed and Comments
 │       │   │   │   ├── PrivateMessageMapper.java       # Private Message, Group Chat, Emoji
-│       │   │   │   └── DeepSeekCustomerServiceMapper.java # Customer Service chat history (write/select)
+│       │   │   │   ├── DeepSeekCustomerServiceMapper.java # Customer Service chat history (write/select)
+│       │   │   │   ├── FunctionSpaceMapper.java        # game_center + package/version/cover fields
+│       │   │   │   ├── GameMapper.java                 # Public game queries
+│       │   │   │   ├── GameCommentMapper.java          # Game comments
+│       │   │   │   └── AlgorithmExam.java              # Problem bank, mock exam, submissions, creator flag
 │       │   │   ├── AmiliCustomerService/        # Customer Service avatar asset (医狗客服.png)
 │       │   │   └── service/                  # Business Logic layer
 │       │   │       ├── VideoService.java               # Video, High-concurrency Likes, AI moderation logic
@@ -244,7 +291,13 @@ npm run build                 # Output goes to frontend/dist
 │       │   │       ├── DynamicService.java             # Feed business
 │       │   │       ├── PrivateMessageService.java      # PM/Group flow, Owner transfer/dissolution
 │       │   │       ├── DeepSeekCustomerServiceService.java # Customer Service system prompt + streaming answer
-│       │   │       └── DeepSeekTest.java               # Spring AI low-level call encapsulation
+│       │   │       ├── DeepSeekTest.java               # Spring AI low-level call encapsulation
+│       │   │       ├── FunctionSpaceService.java       # Game registration, publish/unpublish, download/play preparation
+│       │   │       ├── GameFileService.java            # Game cover/video/package upload & cleanup
+│       │   │       ├── GameService.java                # Public game queries
+│       │   │       ├── GameCommentService.java         # Game comments business
+│       │   │       ├── AlgorithmExamService.java       # Practice/exam rules, scoring, creator grant, timeout settlement
+│       │   │       └── AlgorithmJudgeService.java      # Compile/run user code, random test harness, AC/WA/TLE/RE/CE
 │       │   └── resources/
 │       │       └── application.properties              # Global config (Database/Redis/AI/Video Path)
 │       └── test/                                         # Test code
@@ -265,7 +318,11 @@ npm run build                 # Output goes to frontend/dist
     │   │   ├── pm.css              # Private message/Group chat styles
     │   │   ├── register.css        # Login/Register page styles
     │   │   ├── shorts.css          # Short video sliding stream styles
-    │   │   └── customer-service.css # Floating customer service bubble + chat panel styles
+    │   │   ├── customer-service.css # Floating customer service bubble + chat panel styles
+    │   │   ├── game.css            # Game center detail page, sandboxed player
+    │   │   ├── studio.css          # Game studio editor, preview, publish modal
+    │   │   ├── function.css        # Function space (creator game management/upload)
+    │   │   └── algorithm.css       # Algorithm platform: overview, problem list, solve view, exam, submissions
     │   ├── js/                     # Logic scripts (Global IIFE, load order: theme.js → common.js → page scripts)
     │   │   ├── common.js           # Global request wrapper, Nav/Sidebar rendering, Notification polling, loads Customer Service widget
     │   │   ├── theme.js            # Dark/Light theme toggle memory
@@ -280,8 +337,15 @@ npm run build                 # Output goes to frontend/dist
     │   │   ├── history.js          # Watch history list
     │   │   ├── login.js            # Login and Captcha
     │   │   ├── register.js         # Register
+    │   │   ├── game.js             # Game center detail: play online (sandboxed iframe), download, comments
+    │   │   ├── studio.js           # Game studio: CodeMirror editor, templates, preview, export, publish
+    │   │   ├── studio-templates.js # Built-in HTML5 game templates for the studio
+    │   │   ├── function.js         # Function space: game package/cover upload and publishing UI
+    │   │   ├── algorithm.js        # Algorithm practice/exam UI: list, solve view, countdown, submissions
     │   │   └── comment.js          # Comment component (Legacy)
     │   ├── emoji/                  # PM emoji images
+    │   ├── vendor/
+    │   │   └── codemirror/         # Locally vendored CodeMirror 5 (lib, modes, addons) for studio & algorithm pages
     │   ├── images/                 # Page illustrations (includes cs-avatar.png for the support bubble)
     │   └── *.png                   # logo and other image assets
     └── *.html                      # Multi-page entries (Vite registers them as build entries one by one)
@@ -294,14 +358,18 @@ npm run build                 # Output goes to frontend/dist
         ├── upload.html             # Video upload
         ├── history.html            # Watch history
         ├── login.html              # Login
-        └── register.html           # Register
+        ├── register.html           # Register
+        ├── game.html               # Game center (detail, download, sandboxed play, comments)
+        ├── studio.html             # Game studio (create/publish single-file HTML5 games)
+        ├── function.html           # Function space (creator game/package management)
+        └── algorithm.html          # Online algorithm practice & mock exam platform
 ```
 
 ## 🗄 Database Tables Overview
 
 | Table                      | Purpose                       | Key Design                                                                        |
 | -------------------------- | ----------------------------- | --------------------------------------------------------------------------------- |
-| `user_information`         | Users                         | user_id 13-char random PK, username unique                                        |
+| `user_information`         | Users                         | user_id 13-char random PK, username unique; `is_game_creator` flag (1 = can publish games, granted by algorithm exam score ≥ 4) |
 | `prohibit_words`           | Prohibited Words              | Stores pornographic, violent words for nickname/message interception              |
 | `video`                    | Videos                        | Auto-increment PK, includes `is_short`, `duration_sec`, `cover_path`              |
 | `video_like`               | Video Likes                   | Composite PK (video_id, user_id)                                                  |
@@ -320,6 +388,12 @@ npm run build                 # Output goes to frontend/dist
 | `watch_history`            | Watch History                 | Composite PK (user_id, video_id)                                                  |
 | `emoji_item`               | Emojis                        | Records emoji file paths and names                                                |
 | `customer_service_history` | Customer Service Chat History | `msg_id` 13-char PK, grouped by `user_id` + `session_id`, `role` = user/assistant |
+| `game_center`              | Games in the Game Center      | Auto-increment `game_id`, `is_public` flag, introduction, cover/video paths, `game_file_path`, `file_size`, `version`, `score` (0–5), `upload_count` |
+| `game_comment`             | Game Comments                 | `comment_id` 13-char PK, `parent_id` self-reference for nested replies, cascade delete with game/user |
+| `algorithm`                | Algorithm Problem Bank        | `question_no` unique, `question_answer` JSON `{gen, sol}` (Python random test generator + reference solution), difficulty 1/2/3, `testcase_count` (10–1000), `time_limit`, `memory_limit` |
+| `exam_record`              | Mock Exam Sessions            | `status` 0=ongoing / 1=submitted / 2=expired, `score` 0–11, `is_passed` (score ≥ 4), 60-minute window |
+| `exam_question`            | Exam Question Set             | 4 per exam: 2 easy + 1 medium + 1 hard with scores 2/2/3/4; `user_score` written only on first AC |
+| `submission`               | Judge Submissions             | `mode` 1=practice / 2=exam, `language`, `code`, `status` AC/WA/TLE/CE/RE, nullable `exam_id` |
 
 > **Customer Service table setup**: the chat-history table is defined here rather than in `sql/` (it was added after the initial schema was finalized). Run this once before using the customer service:
 >
@@ -335,6 +409,8 @@ npm run build                 # Output goes to frontend/dist
 >     KEY idx_cs_user_session (user_id, session_id, create_time)
 > ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 > ```
+>
+> **Algorithm platform & game tables setup**: `sql/11_game_center.sql`, `sql/12_game_comment.sql`, `sql/13_game_upload.sql` create/extend the game tables, and `sql/13b_algorithm_platform.sql` creates `algorithm`, `exam_record`, `exam_question`, `submission` and adds `user_information.is_game_creator` (idempotent). Import the 100 problems afterwards with `sql/14_algorithm_bank.sql` (it can be re-run to update problems: `ON DUPLICATE KEY UPDATE` by `question_no`). To regenerate the bank from `sql/algorithm_seed.py`, run the script and import its emitted SQL again.
 
 ## 📡 API Overview
 
@@ -488,6 +564,73 @@ npm run build                 # Output goes to frontend/dist
 
 ---
 
+### 🧮 Online Algorithm Practice & Exam Platform `/api/algorithm`
+
+*Exercise problems with randomized judging and 60-minute mock exams. Passing an exam (≥ 4 / 11) grants `is_game_creator = 1`.*
+
+| Method | Path              | Params                                                               | Description                                                                                     |
+| :----- | :---------------- | :------------------------------------------------------------------- | :---------------------------------------------------------------------------------------------- |
+| GET    | `/list`           | `difficulty`(opt: 1/2/3), `keyword`(opt), `userId`(opt)              | Problem list with solved flag (`userId` needed for per-user status); keyword matches title or problem number |
+| GET    | `/detail`         | `id`, `userId`(opt)                                                  | Problem statement, difficulty, limits, starter info; **never** returns `question_answer`        |
+| GET    | `/overview`       | `userId`                                                             | User overview: total/solved problems, submissions, exam count, best score, creator flag, active exam |
+| POST   | `/run`            | `userId`, `questionId`, `language`, `code`, `customInput`(opt)       | Temporary test: with `customInput` runs once and echoes output; without it runs `min(3, testcase_count)` random cases and returns the first failure |
+| POST   | `/submit`         | `userId`, `questionId`, `language`, `code`, `examId`(opt)            | Judge all `testcase_count` random cases; with `examId` runs in exam mode (first AC awards the question's score) |
+| GET    | `/submissions`    | `userId`, `questionId`(opt), `examId`(opt), `limit`(opt, default 30) | Submission history for the user                                                              |
+| GET    | `/exam/current`   | `userId`                                                             | Active exam with remaining seconds and its 4 questions (`data = null` if none)                  |
+| POST   | `/exam/start`     | `userId`                                                             | Start a mock exam (reuses an ongoing non-expired one); draws 2 easy + 1 medium + 1 hard, scores 2/2/3/4 |
+| POST   | `/exam/finish`    | `examId`, `userId`                                                   | Submit the exam: totals scores, marks passed when ≥ 4 and grants game-creator status            |
+| GET    | `/exam/history`   | `userId`                                                             | Past exam records, newest first                                                                 |
+
+> `language` must be one of `C`, `C++`, `Java`, `C#`, `Python`. Java submissions must define `public class Main`; C# uses the top-level `class Program`.
+
+---
+
+### 🎮 Game Center `/api/game`
+
+*Public read-only endpoints for published (`is_public = 1`) games.*
+
+| Method | Path    | Params            | Description                                                     |
+| :----- | :------ | :---------------- | :-------------------------------------------------------------- |
+| GET    | `/select` | None            | List published games (name, intro, cover, score, download count…) |
+| GET    | `/info`   | `gameId`        | Single game details                                             |
+
+---
+
+### 💬 Game Comments `/api/game/comment`
+
+| Method | Path       | Params                                                        | Description                                                              |
+| :----- | :--------- | :------------------------------------------------------------ | :----------------------------------------------------------------------- |
+| GET    | `/select`  | `gameId`                                                      | Comments of a game (nested via `parentId`)                                |
+| GET    | `/count`   | `gameId`                                                      | Comment count of a game                                                  |
+| POST   | `/insert`  | `commentId`, `gameId`, `userId`, `contents`, `parentId`(opt)  | Post a comment (`commentId` is a 13-char ID generated by the frontend)   |
+| POST   | `/update`  | `commentId`, `userId`, `contents`                             | Edit own comment                                                         |
+| POST   | `/delete`  | `commentId`, `userId`                                         | Delete own comment                                                       |
+
+---
+
+### 🧩 Function Space (Creator Game Publishing) `/api/function`
+
+*Only game creators (`is_game_creator = 1`) should call the write endpoints; publishing is gated by the algorithm exam.*
+
+| Method | Path                    | Params                                                                                 | Description                                                                                          |
+| :----- | :---------------------- | :------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------- |
+| POST   | `/upload/cover`         | `file`(Multipart)                                                                      | Upload game cover, returns stored path                                                                |
+| POST   | `/upload/video`         | `file`(Multipart)                                                                      | Upload promo video, returns stored path                                                               |
+| POST   | `/upload/package`       | `file`(Multipart)                                                                      | Upload game package (e.g. `.zip` / single-file `.html`); stored under `game.storage.dir`, not statically served |
+| POST   | `/add/game`             | `gameName`, `gameIntroduction`, `coverPath`(opt), `videoPath`(opt), `gameFilePath`(opt), `version`(opt) | Register a new game (starts unpublished) |
+| POST   | `/edit/game/files`      | `gameId`, `coverPath`(opt), `videoPath`(opt), `gameFilePath`(opt), `version`(opt)        | Replace files / bump version; replaced old files are cleaned up                                       |
+| POST   | `/success/is_public`    | `gameId`                                                                               | Publish the game                                                                                      |
+| POST   | `/fail/is_public`       | `gameId`                                                                               | Unpublish the game                                                                                    |
+| POST   | `/edit/game/name`       | `gameId`, `newGameName`                                                                | Rename the game                                                                                       |
+| POST   | `/edit/game/introduction` | `gameId`, `gameIntroduction`                                                         | Edit the game introduction                                                                            |
+| GET    | `/select/games`         | None                                                                                   | All public games (for everyone)                                                                       |
+| GET    | `/select/all/games`     | None                                                                                   | All games including unpublished ones (function-space management)                                      |
+| GET    | `/select/game`          | `gameId`                                                                               | Game detail + increments download counter, returns `downloadUrl`                                      |
+| GET    | `/download/game`        | `gameId`                                                                               | Stream the package as an attachment (UTF-8 filename, no counter change)                               |
+| GET    | `/play/game`            | `gameId`                                                                               | Serve a `.html` / `.htm` package inline for in-browser play with a `CSP: sandbox` response header    |
+
+---
+
 ### 🧩 Other Auxiliary Endpoints
 
 | Method | Path                              | Params                        | Description                                            |
@@ -527,6 +670,15 @@ During development, we summarized a wealth of troubleshooting experience for com
 4. **SSE Endpoint 400 Troubleshooting**: Encountering `WebClientResponseException: 400 Bad Request` is highly likely due to the context fed to the AI being too long (`num_ctx` overflow), or the model not supporting Tool Calling.
 5. **String Matching & Null Traps**: When writing the full database cleansing logic for prohibited words, be sure to prevent NullPointerExceptions from `Map.of()` caused by empty `nickname`. Also, the cleansing endpoint's `Controller` must perform exact matching on the `message` string returned by the `Service` (e.g., containing "has been reset"), otherwise "database modified but page stats still 0" false impressions will occur.
 6. **Customer Service Prompt & Entry Links**: The site map must be passed via `client.prompt().system(systemPrompt).user(question)` — writing `.prompt(systemPrompt)` treats the whole prompt as user input and the routing rules get ignored. On the frontend, only convert `[label](path)` into a real `<a>` when `path` matches a strict whitelist of site `.html` paths; never inject the model's raw path into `href` (external-link / XSS risk).
+
+## ⚠️ Known Limitations
+
+- **Judge runs code on the host**: `AlgorithmJudgeService` compiles and executes submitted code directly with local toolchains in a temp directory — it is **not** a container/VM sandbox. Use it only in a trusted/personal environment and harden it before exposing it publicly.
+- **Judge toolchain assumptions**: C/C++ need `gcc`/`g++` (the sample config points to Dev-Cpp's MinGW64), Java needs `javac`/`java` and a `Main` class, C# needs the .NET SDK (`dotnet build` cold start costs roughly 1–3 s per submission), Python needs `python` on PATH. Output comparison ignores line-ending style, trailing spaces and leading/trailing blank lines.
+- **Random tests are generated per run**: each problem's `gen` uses Python `random`, so test cases differ between runs; a solution must be correct for the whole input range stated in the problem.
+- **Game online play is limited to single-file `.html`/`.htm` packages** (e.g. studio exports); other package formats are download-only. Online play is isolated with `CSP: sandbox` and does not count as a download.
+- **Local absolute paths**: storage directories (`video.storage.dir`, `game.storage.dir`, `algorithm.judge.*`) and the static `file:` location in `application.properties` are machine-specific; adjust them on each deployment.
+- **`sql/` scripts are incremental**: run them in filename order on a fresh database (`01`, `02`, `03`…`13`, `13b`, `14`); some `ALTER` scripts (`13_game_upload.sql` in particular) are not re-runnable once their columns exist.
 
 ## 📄 License
 

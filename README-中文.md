@@ -10,7 +10,7 @@
 
 *这是一个个人学习练习项目，与 YouTube 官方没有任何关系。*
 
-项目涵盖了完整的功能模块：AI 问答、视频上传/播放/点赞/评论、短视频流、动态社交、私信（含群聊）、关注/粉丝、收藏夹、通知、观看历史等。前端是原生 HTML/CSS/JS 多页面应用，后端基于 Spring Boot + Spring AI + MyBatis + MySQL + Redis。已内置 DeepSeek 配置！
+项目涵盖了完整的功能模块：AI 问答、视频上传/播放/点赞/评论、短视频流、动态社交、私信（含群聊）、关注/粉丝、收藏夹、通知、观看历史等；此外还有 **游戏创作者生态**（浏览器游戏工坊、功能空间游戏包上传、游戏中心下载/评论与沙箱在线试玩）和 **在线算法刷题平台**（100 题题库、五种语言、随机生成测试用例、模拟考试通过后授予游戏创作者身份）。前端是原生 HTML/CSS/JS 多页面应用，后端基于 Spring Boot + Spring AI + MyBatis + MySQL + Redis。已内置 DeepSeek 配置！
 
 ## 🖼️ 界面预览
 
@@ -104,32 +104,59 @@
 - 视频点赞、视频评论、评论回复、评论点赞、关注等操作都会写入 `notification` 表。
 - 顶栏铃铛按钮 + 未读红点。前端采用 5 秒长轮询，下拉面板展示通知列表，打开面板即标记为已读。
 
+### 🎮 游戏工坊、功能空间与游戏中心
+- **创作者发布门槛**：只有 `user_information.is_game_creator = 1` 的用户（通过算法考试获得，见下文）才能调用 `/api/function/*` 的游戏发布接口；其他用户可浏览、下载、试玩、评论。
+- **游戏工坊（`studio.html`）**：浏览器内编辑单文件 HTML5 游戏，使用本地内置的 CodeMirror 5（离线可用）。内置多套模板，沙箱 iframe 实时预览，草稿自动保存，可导出 `.html`，并支持**一键发布**：可选上传封面，不上传则用 canvas 自动生成 640×360 渐变封面，把作品打包成 `作品名.html` 上传游戏包、调用 `/add/game` 登记并自动上架。
+- **功能空间（`function.html`）**：创作者的创作与管理页面，提供封面、宣传视频、游戏包上传（`multipart`）、版本号维护、改名/改简介、上架/下架，以及替换文件时旧文件的自动清理。
+- **游戏包存储与下载**：游戏包保存在 `game.storage.dir` 目录，不做静态资源暴露。`/select/game` 返回下载地址、文件大小并累加下载计数；`/download/game` 以流式附件下载（UTF-8 文件名 `游戏名.ext`）。
+- **沙箱在线试玩**：游戏包为 `.html` / `.htm`（如游戏工坊导出的作品）时，详情页出现「▶ 在线试玩」按钮。`/play/game` 内联输出文件并附带 `Content-Security-Policy: sandbox allow-scripts allow-pointer-lock allow-modals allow-popups`——脚本与画布在不透明源中运行，读不到本站 Cookie/存储，也调不动本站接口，且不增加下载计数。
+- **游戏评论**：每个游戏支持楼中楼评论（`parent_id` 自关联）、编辑、删除与评论计数，`comment_id` 为 13 位随机串；游戏或用户删除时级联删除。
+
+### 🧮 在线算法刷题平台
+- **题库**：100 题（55 简单 / 30 中等 / 15 困难），由 `sql/14_algorithm_bank.sql` 导入；每道题的 `question_answer` 存 JSON：`gen`（Python 随机测试数据生成器）+ `sol`（Python 参考解法）。支持按难度（简单/中等/困难）筛选、按标题或题号搜索。
+- **五种语言**：C、C++、Java、C#、Python，带初始代码模板；草稿按「题目 × 语言」自动存 `localStorage`；Ctrl+Enter 提交、Ctrl+' 运行。
+- **每次运行随机生成测试用例**：按题目的 `testcase_count`（题库中为 10~20 组）实时生成。`AlgorithmJudgeService` 启动独立 Python 进程运行 `harness.py`：把 `gen` 与隔离的 `random` 模块 `exec` 后捕获标准输入，再用这组输入 `exec` 参考解 `sol` 得到期望输出；用例以 base64 的 `输入\t输出` 形式回传，避免测试数据中的任意字符与分隔符冲突。
+- **独立编译运行**：每次提交使用独立临时目录；C/C++ 用 `gcc/g++ -O2`，Java 用 `javac -encoding UTF-8` + `java -Xmx… -cp . Main`（类名必须为 `Main`），C# 动态生成 `app.csproj`（`net10.0`）+ `dotnet build -c Release` + `dotnet out/app.dll`，Python 用 `python -X utf8 -I main.py`。超时 = 题目时限 + 语言启动宽限（C/C++ 300ms、Python 700ms、Java/C# 1100ms），超时后强杀进程树（`taskkill /F /T`）；输出上限 128KB；结果为 `AC / WA / TLE / RE / CE` 并清理编译信息中的绝对路径。答案比较会统一换行符、去掉行尾空白和首尾空行。
+- **快速自测与提交**：`/run` 带 `customInput` 时只运行一次并回显 stdout/stderr（不比对）；不带时随机抽 `min(3, testcase_count)` 组快速判题，只返回第一个失败用例的输入/期望/实际输出。`/submit` 跑全部用例，不泄露隐藏测试数据。
+- **模拟考试**：`/exam/start` 随机抽 2 道简单 + 1 道中等 + 1 道困难（分值 2/2/3/4，共 11 分），限时 60 分钟；若已有进行中且未超时的考试则直接复用。每题仅**首次 AC** 计分（重复提交不重复加分）。考试页显示倒计时、总分、每题得分状态与历史记录，倒计时归零自动交卷；`overview`/`current`/`history` 访问时会惰性结算已超时考试（`status = 2`），部分得分照常计入。
+- **游戏创作者身份**：考试总分 ≥ 4 时判定通过，并把 `user_information.is_game_creator` 置 1（幂等，超时结算时也会补发），解锁游戏工坊/功能空间的发布能力。
+
 ## 🛠 技术栈
 
 | 层次 | 技术 |
 |---|---|
 | **AI 引擎** | Spring AI · Ollama / DeepSeek API（SSE 流式响应） |
-| 后端 | Java 17 · Spring Boot 3.x · Spring MVC |
+| 后端 | Java 21 · Spring Boot 4.x · Spring MVC |
 | **缓存层** | Redis（StringRedisTemplate 用于点赞拦截与计数） |
 | 持久层 | MyBatis（注解式 SQL）· MySQL 8（InnoDB / utf8mb4） |
 | 前端 | 原生 HTML / CSS / JavaScript（多页面），Vite 用于开发代理与构建 |
+| 编辑器 | CodeMirror 5（离线内置于 `frontend/public/vendor/codemirror`） |
+| 判题引擎 | Python 3 `harness.py` + 本机工具链：MinGW `gcc/g++`、JDK `javac/java`、`dotnet`（C#）、`python` |
 | 其它 | Lombok · Multipart 文件存储 · Caffeine（本地缓存） |
 
 ## 🚀 快速开始
 
 ### 环境要求
-- JDK 17+
+- JDK 21+
 - Node.js 18+（前端 Vite 开发服务器与构建）
 - MySQL 8.0+
 - Redis（点赞模块需要）
 - Spring AI 支持的模型环境（例如本地 Ollama 运行 deepseek-r1:8b / qwen2.5-coder，或配置好的 API Key）
+- Python 3.8+（算法判题 harness 运行环境，同时作为 Python 提交的解释器）
+- 判题工具链（仅使用算法平台时需要）：C/C++ 的 `gcc` / `g++`、Java 的 JDK、C# 的 .NET SDK（`dotnet`，目标框架由 `algorithm.judge.dotnet.tfm` 配置，默认 `net10.0`）
 
 ### 1. 初始化数据库
 按文件名顺序执行 `sql/` 目录下的脚本，创建 `youtube` 数据库及所有表：
 
 ```bash
-mysql -u root -p < sql/01_schema.sql        # 建表
-mysql -u root -p < sql/02_fix_collation.sql # 修复排序规则
+mysql -u root -p < sql/01_schema.sql                # 基础表
+mysql -u root -p < sql/02_fix_collation.sql         # 修复排序规则
+# 03 ... 13 同样按文件名顺序执行，其中新增模块对应：
+mysql -u root -p < sql/11_game_center.sql           # 游戏中心表
+mysql -u root -p < sql/12_game_comment.sql          # 游戏评论表
+mysql -u root -p < sql/13_game_upload.sql           # game_center 的游戏包/版本字段
+mysql -u root -p < sql/13b_algorithm_platform.sql   # algorithm / exam_record / exam_question / submission + is_game_creator
+mysql -u root -p < sql/14_algorithm_bank.sql        # 100 道算法题库（必须在 13b 之后执行）
 ```
 
 ### 2. 修改配置
@@ -145,12 +172,22 @@ spring.datasource.password=YOUR_DB_PASSWORD
 spring.data.redis.host=localhost
 spring.data.redis.port=6379
 
-# 视频文件存储目录（需提前创建）
+# 视频与游戏包存储目录（需提前创建；游戏包不做静态资源暴露）
 video.storage.dir=D:/videos/Video_Bilibili_Practice/videos
+game.storage.dir=D:/videos/Video_Bilibili_Practice/games
 
 # Spring AI 配置（本地 Ollama 示例）
 spring.ai.ollama.base-url=http://localhost:11434
 spring.ai.ollama.chat.model=deepseek-r1:8b
+
+# 算法判题工具链（Windows 示例指向 Dev-Cpp 自带 MinGW64；其余命令从 PATH 查找）
+algorithm.judge.gcc=E:/DevCpp/Dev-Cpp 5.11/Dev-Cpp/MinGW64/bin/gcc.exe
+algorithm.judge.gpp=E:/DevCpp/Dev-Cpp 5.11/Dev-Cpp/MinGW64/bin/g++.exe
+algorithm.judge.javac=javac
+algorithm.judge.java=java
+algorithm.judge.python=python
+algorithm.judge.dotnet=dotnet
+algorithm.judge.dotnet.tfm=net10.0
 ```
 
 ### 3. 启动（前后端分离）
@@ -191,7 +228,8 @@ npm run build                 # 输出到 frontend/dist
 ## 📁 项目结构
 
 ```text
-├── sql/                            # 数据库建表与修复脚本
+├── sql/                            # 数据库脚本（01..14；13b = 算法平台建表，14 = 题库）
+│   └── algorithm_seed.py           # 100 道题库的生成/校验脚本（产出 14_algorithm_bank.sql）
 ├── LICENSE                         # 开源许可证
 ├── README.md                       # 项目文档（英文版）
 ├── README-中文.md                   # 项目文档（中文版）
@@ -216,14 +254,22 @@ npm run build                 # 输出到 frontend/dist
 │       │   │   │   ├── DeepSeekController.java         # AI 对话与数据分析路由
 │       │   │   │   ├── DeepSeekCustomerServiceController.java # 智能客服（流式问答 + 历史）
 │       │   │   │   ├── CaptchaController.java          # 图形验证码生成与校验
-│       │   │   │   └── RedisController.java            # Redis 连通性测试
+│       │   │   │   ├── RedisController.java            # Redis 连通性测试
+│       │   │   │   ├── FunctionSpaceController.java    # 游戏中心/功能空间：上传、发布、试玩、下载
+│       │   │   │   ├── GameController.java             # 已上架游戏列表与详情
+│       │   │   │   ├── GameCommentController.java      # 游戏评论与楼中楼回复
+│       │   │   │   └── AlgorithmExamController.java    # 算法刷题与模拟考试接口
 │       │   │   ├── entity/                   # 数据库实体（User、Video、PrivateMessage…）
 │       │   │   ├── mapper/                   # MyBatis 注解 SQL 接口（无 XML）
-│       │   │   │   ├── UserInformationMapper.java      # 用户、关注、违禁词
+│       │   │   │   ├── UserInformationMapper.java      # 用户、关注、违禁词、is_game_creator
 │       │   │   │   ├── VideoMapper.java                # 视频、评论、点赞、收藏夹、通知、历史
 │       │   │   │   ├── DynamicMapper.java              # 动态与评论
 │       │   │   │   ├── PrivateMessageMapper.java       # 私信、群聊、表情
-│       │   │   │   └── DeepSeekCustomerServiceMapper.java # 客服聊天历史（写入/查询）
+│       │   │   │   ├── DeepSeekCustomerServiceMapper.java # 客服聊天历史（写入/查询）
+│       │   │   │   ├── FunctionSpaceMapper.java        # game_center 及游戏包/版本/封面字段
+│       │   │   │   ├── GameMapper.java                 # 已上架游戏的公开查询
+│       │   │   │   ├── GameCommentMapper.java          # 游戏评论
+│       │   │   │   └── AlgorithmExam.java              # 题库、模拟考试、提交记录、创作者身份
 │       │   │   ├── AmiliCustomerService/        # 客服图标资源（医狗客服.png）
 │       │   │   └── service/                  # 业务逻辑层
 │       │   │       ├── VideoService.java               # 视频、高并发点赞、AI 审核逻辑
@@ -232,7 +278,13 @@ npm run build                 # 输出到 frontend/dist
 │       │   │       ├── DynamicService.java             # 动态业务
 │       │   │       ├── PrivateMessageService.java      # 私信/群聊流程、群主转让与解散
 │       │   │       ├── DeepSeekCustomerServiceService.java # 客服系统提示词与流式回答
-│       │   │       └── DeepSeekTest.java               # Spring AI 底层调用封装
+│       │   │       ├── DeepSeekTest.java               # Spring AI 底层调用封装
+│       │   │       ├── FunctionSpaceService.java       # 游戏登记、上架/下架、下载与试玩准备
+│       │   │       ├── GameFileService.java            # 游戏封面/宣传视频/游戏包上传与旧文件清理
+│       │   │       ├── GameService.java                # 公开游戏查询
+│       │   │       ├── GameCommentService.java         # 游戏评论业务
+│       │   │       ├── AlgorithmExamService.java       # 练习/考试规则、计分、创作者授予、超时结算
+│       │   │       └── AlgorithmJudgeService.java      # 编译运行用户代码、随机用例 harness、AC/WA/TLE/RE/CE
 │       │   └── resources/
 │       │       └── application.properties              # 全局配置（数据库/Redis/AI/视频路径）
 │       └── test/                                         # 测试代码
@@ -253,7 +305,11 @@ npm run build                 # 输出到 frontend/dist
     │   │   ├── pm.css              # 私信/群聊样式
     │   │   ├── register.css        # 登录/注册页样式
     │   │   ├── shorts.css          # 短视频滑动流样式
-    │   │   └── customer-service.css # 悬浮客服气泡与聊天面板样式
+    │   │   ├── customer-service.css # 悬浮客服气泡与聊天面板样式
+    │   │   ├── game.css            # 游戏中心详情页与沙箱试玩播放器
+    │   │   ├── studio.css          # 游戏工坊编辑器、预览与发布弹窗
+    │   │   ├── function.css        # 功能空间（创作者游戏/游戏包管理上传）
+    │   │   └── algorithm.css       # 算法平台：总览、题库列表、做题页、考试、提交记录
     │   ├── js/                     # 逻辑脚本（全局 IIFE，加载顺序：theme.js → common.js → 页面脚本）
     │   │   ├── common.js           # 全局请求封装、导航/侧栏渲染、通知轮询、加载客服组件
     │   │   ├── theme.js            # 深色/浅色主题切换记忆
@@ -268,8 +324,15 @@ npm run build                 # 输出到 frontend/dist
     │   │   ├── history.js          # 观看历史列表
     │   │   ├── login.js            # 登录与验证码
     │   │   ├── register.js         # 注册
+    │   │   ├── game.js             # 游戏中心详情：在线试玩（沙箱 iframe）、下载、评论
+    │   │   ├── studio.js           # 游戏工坊：CodeMirror 编辑、模板、预览、导出、发布
+    │   │   ├── studio-templates.js # 游戏工坊内置 HTML5 游戏模板
+    │   │   ├── function.js         # 功能空间：游戏包/封面上传与上架管理
+    │   │   ├── algorithm.js        # 算法刷题/考试页：题库、做题视图、倒计时、提交记录
     │   │   └── comment.js          # 评论组件（历史遗留）
     │   ├── emoji/                  # 私信表情图片
+    │   ├── vendor/
+    │   │   └── codemirror/         # 本地内置的 CodeMirror 5（lib、模式、插件），供工坊与算法页离线使用
     │   ├── images/                 # 页面插图（含客服气泡用的 cs-avatar.png）
     │   └── *.png                   # logo 等图片资源
     └── *.html                      # 多页面入口（Vite 逐个注册为构建入口）
@@ -282,14 +345,18 @@ npm run build                 # 输出到 frontend/dist
         ├── upload.html             # 视频上传
         ├── history.html            # 观看历史
         ├── login.html              # 登录
-        └── register.html           # 注册
+        ├── register.html           # 注册
+        ├── game.html               # 游戏中心（详情、下载、沙箱试玩、评论）
+        ├── studio.html             # 游戏工坊（创作/发布单文件 HTML5 游戏）
+        ├── function.html           # 功能空间（创作者游戏/游戏包管理）
+        └── algorithm.html          # 在线算法刷题与模拟考试平台
 ```
 
 ## 🗄 数据表总览
 
 | 表名 | 用途 | 关键设计 |
 |---|---|---|
-| `user_information` | 用户 | user_id 为 13 位随机主键，username 唯一 |
+| `user_information` | 用户 | user_id 为 13 位随机主键，username 唯一；`is_game_creator`（1=可发布游戏的创作者，算法考试 ≥4 分自动授予） |
 | `prohibit_words` | 违禁词 | 存放色情、暴力等词汇，用于昵称/私信拦截 |
 | `video` | 视频 | 自增主键，含 `is_short`、`duration_sec`、`cover_path` |
 | `video_like` | 视频点赞 | 联合主键（video_id, user_id） |
@@ -308,6 +375,12 @@ npm run build                 # 输出到 frontend/dist
 | `watch_history` | 观看历史 | 联合主键（user_id, video_id） |
 | `emoji_item` | 表情 | 记录表情文件路径与名称 |
 | `customer_service_history` | 客服聊天历史 | `msg_id` 13 位主键，按 `user_id` + `session_id` 归类，`role` 为 user/assistant |
+| `game_center` | 游戏中心 | 自增 `game_id`、`is_public` 上架标记、简介、封面/宣传视频路径、`game_file_path` 游戏包、`file_size`、`version`、`score`（0~5）、`upload_count` |
+| `game_comment` | 游戏评论 | `comment_id` 13 位主键，`parent_id` 自关联楼中楼，随游戏/用户级联删除 |
+| `algorithm` | 算法题库 | `question_no` 唯一，`question_answer` 存 JSON `{gen, sol}`（Python 随机生成器 + 参考解），难度 1/2/3，`testcase_count`（10~1000）、`time_limit`、`memory_limit` |
+| `exam_record` | 模拟考试场次 | `status` 0进行中 / 1已提交 / 2超时，`score` 0~11，`is_passed`（≥4 分），限时 60 分钟 |
+| `exam_question` | 考试题目 | 每场 4 题（简单×2 + 中等×1 + 困难×1，分值 2/2/3/4）；`user_score` 仅首次 AC 写入 |
+| `submission` | 判题提交记录 | `mode` 1练习 / 2考试，`language`、`code`、`status`（AC/WA/TLE/CE/RE）、`exam_id` 可空 |
 
 > **客服表初始化**：这张聊天历史表没有放进 `sql/` 目录（它是在初始 schema 定稿后才加的）。使用智能客服前，先执行一次下面的建表语句：
 >
@@ -323,6 +396,8 @@ npm run build                 # 输出到 frontend/dist
 >     KEY idx_cs_user_session (user_id, session_id, create_time)
 > ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 > ```
+>
+> **算法平台与游戏表初始化**：`sql/11_game_center.sql`、`sql/12_game_comment.sql`、`sql/13_game_upload.sql` 负责游戏中心的表与字段；`sql/13b_algorithm_platform.sql` 创建 `algorithm`、`exam_record`、`exam_question`、`submission` 并补充 `user_information.is_game_creator`（可重复执行）。之后用 `sql/14_algorithm_bank.sql` 导入 100 道题（按 `question_no` 覆盖更新，可再次执行）；修改 `sql/algorithm_seed.py` 后重新生成 SQL 再导入即可更新题库。
 
 ## 📡 接口总览
 
@@ -467,6 +542,73 @@ npm run build                 # 输出到 frontend/dist
 
 ---
 
+### 🧮 在线算法刷题平台 `/api/algorithm`
+
+*随机生成测试用例判题 + 60 分钟模拟考试。考试总分 ≥ 4（满分 11）即通过并授予 `is_game_creator = 1`。*
+
+| 方法 | 路径 | 参数 | 说明 |
+| :--- | :--- | :--- | :--- |
+| GET | `/list` | `difficulty`(可选 1/2/3), `keyword`(可选), `userId`(可选) | 题库列表（带已通过状态，需传 `userId`）；关键词匹配标题或题号 |
+| GET | `/detail` | `id`, `userId`(可选) | 题目详情（题面、难度、时限、支持语言等），**不返回** `question_answer` |
+| GET | `/overview` | `userId` | 我的总览：题库总数、已解数、提交数、考试次数、最佳成绩、创作者身份、进行中考试 |
+| POST | `/run` | `userId`, `questionId`, `language`, `code`, `customInput`(可选) | 临时测试：带 `customInput` 只运行一次回显输出；不带则随机抽 `min(3, testcase_count)` 组快速判题，返回首个失败详情 |
+| POST | `/submit` | `userId`, `questionId`, `language`, `code`, `examId`(可选) | 提交代码跑全部 `testcase_count` 组随机用例；带 `examId` 为考试模式（首次 AC 计分） |
+| GET | `/submissions` | `userId`, `questionId`(可选), `examId`(可选), `limit`(可选，默认 30) | 提交记录 |
+| GET | `/exam/current` | `userId` | 当前进行中的考试（含剩余秒数与 4 道题；没有则 `data = null`） |
+| POST | `/exam/start` | `userId` | 开始模拟考试（已有进行中且未超时的直接复用）；抽 简单×2 + 中等×1 + 困难×1，分值 2/2/3/4 |
+| POST | `/exam/finish` | `examId`, `userId` | 交卷：结算总分，≥4 分记通过并授予游戏创作者身份 |
+| GET | `/exam/history` | `userId` | 考试记录（按时间倒序） |
+
+> `language` 取值为 `C`、`C++`、`Java`、`C#`、`Python`。Java 提交的类名必须为 `Main`；C# 使用 `class Program` 入口。
+
+---
+
+### 🎮 游戏中心 `/api/game`
+
+*面向上架游戏（`is_public = 1`）的公开只读接口。*
+
+| 方法 | 路径 | 参数 | 说明 |
+| :--- | :--- | :--- | :--- |
+| GET | `/select` | 无 | 已上架游戏列表（名称、简介、封面、评分、下载量等） |
+| GET | `/info` | `gameId` | 单个游戏详情 |
+
+---
+
+### 💬 游戏评论 `/api/game/comment`
+
+| 方法 | 路径 | 参数 | 说明 |
+| :--- | :--- | :--- | :--- |
+| GET | `/select` | `gameId` | 查询某游戏的全部评论（按 `parentId` 组织楼中楼） |
+| GET | `/count` | `gameId` | 某游戏评论数 |
+| POST | `/insert` | `commentId`, `gameId`, `userId`, `contents`, `parentId`(可选) | 发表评论（`commentId` 由前端生成 13 位随机串） |
+| POST | `/update` | `commentId`, `userId`, `contents` | 编辑自己的评论 |
+| POST | `/delete` | `commentId`, `userId` | 删除自己的评论 |
+
+---
+
+### 🧩 功能空间（创作者游戏发布）`/api/function`
+
+*写操作仅面向游戏创作者（`is_game_creator = 1`），身份通过算法考试获得。*
+
+| 方法 | 路径 | 参数 | 说明 |
+| :--- | :--- | :--- | :--- |
+| POST | `/upload/cover` | `file`(multipart) | 上传游戏封面，返回存储路径 |
+| POST | `/upload/video` | `file`(multipart) | 上传宣传视频，返回存储路径 |
+| POST | `/upload/package` | `file`(multipart) | 上传游戏包（如 `.zip` / 单文件 `.html`）；存放在 `game.storage.dir`，不静态暴露 |
+| POST | `/add/game` | `gameName`, `gameIntroduction`, `coverPath`(可选), `videoPath`(可选), `gameFilePath`(可选), `version`(可选) | 登记新游戏（初始为未上架） |
+| POST | `/edit/game/files` | `gameId`, `coverPath`(可选), `videoPath`(可选), `gameFilePath`(可选), `version`(可选) | 更新封面/视频/游戏包/版本，被替换的旧文件自动清理 |
+| POST | `/success/is_public` | `gameId` | 上架游戏 |
+| POST | `/fail/is_public` | `gameId` | 下架游戏 |
+| POST | `/edit/game/name` | `gameId`, `newGameName` | 修改游戏名 |
+| POST | `/edit/game/introduction` | `gameId`, `gameIntroduction` | 修改游戏简介 |
+| GET | `/select/games` | 无 | 所有公开游戏（所有人可看） |
+| GET | `/select/all/games` | 无 | 全部游戏（含未上架，功能空间管理用） |
+| GET | `/select/game` | `gameId` | 游戏详情 + 下载计数 +1，返回 `downloadUrl` |
+| GET | `/download/game` | `gameId` | 以流式附件真实下载游戏包（UTF-8 文件名，不计数） |
+| GET | `/play/game` | `gameId` | 在线试玩 `.html` / `.htm` 游戏包，内联输出并附带 `CSP: sandbox` 响应头 |
+
+---
+
 ### 🧩 其它辅助接口
 
 | 方法 | 路径 | 参数 | 说明 |
@@ -504,6 +646,15 @@ npm run build                 # 输出到 frontend/dist
 4. **SSE 接口 400 排查**：遇到 `WebClientResponseException: 400 Bad Request`，极可能是喂给 AI 的上下文过长（`num_ctx` 溢出），或模型不支持 Tool Calling。
 5. **字符串匹配与空值陷阱**：编写违禁词全库净化逻辑时，要防止空 `nickname` 导致 `Map.of()` 抛 NullPointerException。另外净化接口的 `Controller` 必须对 `Service` 返回的 `message` 字符串做精确匹配（例如包含"已重置"），否则会出现"数据库已改、页面统计仍是 0"的假象。
 6. **客服提示词与入口链接**：网站地图必须通过 `client.prompt().system(systemPrompt).user(question)` 传入——写成 `.prompt(systemPrompt)` 会把整段提示词当作用户输入，路由规则被忽略。前端只有当一个 `path` 命中站点 `.html` 路径白名单时，才把 `[label](path)` 转成真正的 `<a>`；绝不能把模型返回的原始路径直接塞进 `href`（外链 / XSS 风险）。
+
+## ⚠️ 已知限制
+
+- **判题在本机直接执行用户代码**：`AlgorithmJudgeService` 用本机工具链在临时目录里编译、运行提交的代码，**不是**容器/虚拟机沙箱。请只在个人或可信环境使用，公网部署前需自行加固隔离。
+- **判题工具链假设**：C/C++ 需要 `gcc`/`g++`（示例配置指向 Dev-Cpp 的 MinGW64）；Java 需要 `javac`/`java` 且类名为 `Main`；C# 需要 .NET SDK（`dotnet build` 冷启动约 1~3 秒）；Python 需要 PATH 中的 `python`。答案比对忽略换行符风格、行尾空白和首尾空行。
+- **测试用例每次随机生成**：每道题的 `gen` 使用 Python `random`，两次运行的数据不同，解法必须在题目给定的整个输入范围内正确。
+- **游戏在线试玩仅支持单文件 `.html` / `.htm` 游戏包**（如游戏工坊导出作品）；其他格式只支持下载。试玩通过 `CSP: sandbox` 隔离，且不计入下载次数。
+- **本机绝对路径**：`application.properties` 中的存储目录（`video.storage.dir`、`game.storage.dir`、`algorithm.judge.*`）与 `file:` 静态资源目录都与机器相关，部署时需自行调整。
+- **`sql/` 脚本是增量式的**：全新数据库请按文件名顺序执行（`01`、`02`、`03`…`13`、`13b`、`14`）；部分 `ALTER` 脚本（尤其是 `13_game_upload.sql`）在列已存在时不能重复执行。
 
 ## 📄 许可证
 
