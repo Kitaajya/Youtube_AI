@@ -506,6 +506,62 @@ body.algo-solving .cs-panel { display: none !important; }
 .cm-s-algo .cm-meta { color: #c586c0; }
 .cm-s-algo .cm-error { color: #f44747; }
 
+/* ---------- 左面板：AI 答疑（艾米丽·黛儿） ---------- */
+.lc-ai { background: rgba(112, 92, 255, .14); border-color: rgba(150, 130, 255, .45); color: #c9bcff; }
+.lc-ai:hover:not(:disabled) { background: rgba(112, 92, 255, .24); color: #e2dbff; }
+.lc-desc-scroll.ai-mode { overflow: hidden; padding: 0; }
+.lc-ai-chat { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.lc-ai-msgs { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px 8px; scrollbar-width: thin; scrollbar-color: #4a4a4a transparent; }
+.lc-ai-msgs::-webkit-scrollbar { width: 7px; }
+.lc-ai-msgs::-webkit-scrollbar-thumb { background: #454545; border-radius: 6px; }
+.lc-ai-intro {
+    border: 1px solid #3a3a3a; background: linear-gradient(145deg, #262633, #202020);
+    border-radius: 10px; padding: 14px 15px; margin-bottom: 14px;
+}
+.lc-ai-intro h3 { margin: 0 0 6px; font-size: 15px; color: #fff; }
+.lc-ai-intro p { margin: 0; font-size: 12.5px; line-height: 1.75; color: var(--lc-text-2); }
+.lc-ai-quick { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 11px; }
+.lc-ai-quick button {
+    border: 1px solid #4a4368; background: #2c2940; color: #cfc5ff; border-radius: 14px;
+    padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer;
+}
+.lc-ai-quick button:hover { background: #3a3457; border-color: #6a5fa5; }
+.lc-ai-msg { display: flex; flex-direction: column; gap: 5px; margin-bottom: 13px; }
+.lc-ai-msg.user { align-items: flex-end; }
+.lc-ai-msg.ai { align-items: flex-start; }
+.lc-ai-role { font-size: 11.5px; color: var(--lc-text-3); padding: 0 3px; }
+.lc-ai-bubble {
+    max-width: 94%; border-radius: 9px; padding: 9px 12px; font-size: 13px; line-height: 1.75;
+    white-space: pre-wrap; word-break: break-word; border: 1px solid #3a3a3a;
+}
+.lc-ai-msg.user .lc-ai-bubble { background: #2c3a52; border-color: #3d5475; color: #e4ecff; }
+.lc-ai-msg.ai .lc-ai-bubble { background: #252525; color: #dfe2e8; }
+.lc-ai-bubble code { font-family: "JetBrains Mono", Consolas, monospace; font-size: 12px; padding: 1px 4px; }
+.lc-ai-bubble strong { color: #fff; }
+.lc-ai-h { display: block; color: #fff; font-weight: 700; margin: 6px 0 1px; }
+.lc-ai-caret { display: inline-block; width: 7px; height: 14px; margin-left: 2px; vertical-align: -2px; background: #a99aff; animation: lc-ai-blink .9s steps(1) infinite; }
+@keyframes lc-ai-blink { 50% { opacity: 0; } }
+.lc-ai-compose {
+    flex-shrink: 0; border-top: 1px solid var(--lc-border-soft); background: #202020;
+    padding: 10px 14px 12px;
+}
+.lc-ai-input-row { display: flex; gap: 8px; align-items: flex-end; }
+.lc-ai-input-row textarea {
+    flex: 1; min-width: 0; min-height: 42px; max-height: 110px; resize: vertical;
+    border-radius: 7px; border: 1px solid #404040; background: #1c1c1c; color: #e8e9ee;
+    padding: 9px 10px; font: inherit; font-size: 13px; line-height: 1.5;
+}
+.lc-ai-input-row textarea:focus { outline: none; border-color: #7d6ee8; }
+.lc-ai-input-row button {
+    height: 36px; padding: 0 14px; flex-shrink: 0; border: 0; border-radius: 7px;
+    background: #7d6ee8; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.lc-ai-input-row button:hover:not(:disabled) { background: #9083f2; }
+.lc-ai-input-row button:disabled { opacity: .45; cursor: not-allowed; }
+.lc-ai-hint { margin-top: 6px; font-size: 11.5px; color: var(--lc-text-3); display: flex; justify-content: space-between; gap: 8px; }
+.lc-ai-hint button { border: 0; background: transparent; color: var(--lc-text-3); font: inherit; font-size: 11.5px; cursor: pointer; padding: 0; }
+.lc-ai-hint button:hover { color: #c9bcff; }
+
 /* ---------- 响应式 ---------- */
 @media (max-width: 1000px) {
     .algo-ov-grid { grid-template-columns: 1fr; }
@@ -534,4 +590,8 @@ body.algo-solving .cs-panel { display: none !important; }
     .lc-topbar { padding: 0 8px; }
     .lc-run span { display: none; }
     .lc-run { padding: 0 9px; }
+    .lc-ai span { display: none; }
+    .lc-ai { padding: 0 9px; }
+    .lc-desc-tabs { gap: 12px; padding: 0 12px; }
+    .lc-ai-quick button { font-size: 11.5px; }
 }

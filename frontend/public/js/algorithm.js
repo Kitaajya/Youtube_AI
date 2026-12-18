@@ -106,7 +106,10 @@ class Program {
         editor: null,
         dtab: 'desc',
         descFont: 14,
-        consoleOpen: true
+        consoleOpen: true,
+        aiMsgs: [],
+        aiBusy: false,
+        aiAbort: null
     };
 
     let loadingCode = false;
@@ -144,6 +147,113 @@ class Program {
     function showError(msg) {
         $('algo-result').innerHTML = `<div class="algo-fail-note">⚠ ${YT.esc(msg)}</div>`;
     }
+
+    // ===================== AI 答疑（艾米丽·黛儿） =====================
+    function aiTextHtml(text) {
+        let s = YT.esc(text == null ? '' : String(text));
+        s = s.replace(/^#{1,6}\s+(.+)$/gm, '<span class="lc-ai-h">$1</span>');
+        s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+        s = s.replace(/`([^`\n]+)`/g, '<code class="lc-ic">$1</code>');
+        return s;
+    }
+
+    function resetAiChat() {
+        if (S.aiAbort) { S.aiAbort.abort(); S.aiAbort = null; }
+        S.aiMsgs = [];
+        S.aiBusy = false;
+    }
+
+    function renderAiChat() {
+        const box = $('algo-dtab-ai');
+        if (!box) return;
+        const intro = `
+            <div class="lc-ai-intro">
+                <h3>艾米丽·黛儿 · 本题答疑</h3>
+                <p>只解答当前这道题。讲思路、解释样例、给参考代码都可以；无关问题会被拒绝。</p>
+                <div class="lc-ai-quick">
+                    <button type="button" data-ai-q="讲讲解题思路">讲讲解题思路</button>
+                    <button type="button" data-ai-q="样例输入输出为什么是这个？">解释样例</button>
+                    <button type="button" data-ai-q="给我一份带注释的参考代码">给参考代码</button>
+                    <button type="button" data-ai-q="这个解法的时间和空间复杂度是多少？">分析复杂度</button>
+                </div>
+            </div>`;
+        const msgs = S.aiMsgs.map((m, i) => `
+            <div class="lc-ai-msg ${m.role === 'user' ? 'user' : 'ai'}" id="algo-ai-msg-${i}">
+                <div class="lc-ai-role">${m.role === 'user' ? '我' : '艾米丽·黛儿'}</div>
+                <div class="lc-ai-bubble">${aiTextHtml(m.content)}${m.streaming ? '<span class="lc-ai-caret"></span>' : ''}</div>
+            </div>`).join('');
+        box.innerHTML = `
+            <div class="lc-ai-msgs" id="algo-ai-msgs">${intro}${msgs}</div>
+            <div class="lc-ai-compose">
+                <div class="lc-ai-input-row">
+                    <textarea id="algo-ai-text" rows="2" maxlength="1000" placeholder="针对本题提问，例如：我这一步为什么错了？"></textarea>
+                    <button type="button" id="algo-ai-send" ${S.aiBusy ? 'disabled' : ''}>${S.aiBusy ? '回答中…' : '发送'}</button>
+                </div>
+                <div class="lc-ai-hint">
+                    <span>仅回答本题相关内容 · Ctrl + Enter 发送</span>
+                    <button type="button" id="algo-ai-clear">清空对话</button>
+                </div>
+            </div>`;
+        const scroll = $('algo-ai-msgs');
+        if (scroll) scroll.scrollTop = scroll.scrollHeight;
+    }
+
+    function updateAiBubble(idx, content, streaming) {
+        const el = document.querySelector('#algo-ai-msg-' + idx + ' .lc-ai-bubble');
+        if (!el) return;
+        el.innerHTML = aiTextHtml(content) + (streaming ? '<span class="lc-ai-caret"></span>' : '');
+        const scroll = $('algo-ai-msgs');
+        if (scroll) scroll.scrollTop = scroll.scrollHeight;
+    }
+
+    async function sendAiQuestion(text) {
+        const q = String(text == null ? '' : text).trim();
+        if (!q) return;
+        if (!S.currentQid) { toast('请先打开一道题目'); return; }
+        if (S.aiBusy) { toast('AI 正在回答，请稍候'); return; }
+
+        S.aiMsgs.push({ role: 'user', content: q, streaming: false });
+        const idx = S.aiMsgs.push({ role: 'ai', content: '', streaming: true }) - 1;
+        S.aiBusy = true;
+        renderAiChat();
+
+        const controller = new AbortController();
+        S.aiAbort = controller;
+        let answer = '';
+        try {
+            const params = new URLSearchParams();
+            params.append('questionId', String(S.currentQid));
+            params.append('userQuestion', q);
+            const res = await fetch('/api/algorithm/practice/ai', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                body: params.toString(),
+                signal: controller.signal
+            });
+            if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            for (;;) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                answer += decoder.decode(value, { stream: true });
+                updateAiBubble(idx, answer, true);
+            }
+            answer += decoder.decode();
+            if (!answer.trim()) answer = '（没有收到回答，请再试一次）';
+        } catch (e) {
+            answer = controller.signal.aborted ? '（已取消）' : '答疑暂时不可用：' + (e && e.message ? e.message : '网络错误');
+        } finally {
+            if (S.aiMsgs[idx]) {
+                S.aiMsgs[idx].content = answer;
+                S.aiMsgs[idx].streaming = false;
+            }
+            if (S.aiAbort === controller) S.aiAbort = null;
+            S.aiBusy = false;
+            renderAiChat();
+        }
+    }
+
     function setBusy(busy, text) {
         S.running = busy;
         const runBtn = $('algo-run'), subBtn = $('algo-submit');
@@ -519,6 +629,7 @@ class Program {
         if (S.running) { toast('当前有代码正在运行，请稍候'); return; }
         if (examQ && !S.exam) { toast('考试已结束'); switchTab('exam'); return; }
         if (S.currentQid && S.editor) saveDraftNow();
+        resetAiChat();
         let res;
         try {
             res = await YT.api.get('/api/algorithm/detail', { id: id, userId: uid() });
@@ -603,6 +714,7 @@ class Program {
     }
 
     function goBack() {
+        resetAiChat();
         if (S.examId) {
             S.examId = null; S.examQ = null;
             showView('home');
@@ -650,8 +762,11 @@ class Program {
         document.querySelectorAll('.lc-dtab').forEach(b => b.classList.toggle('active', b.dataset.dtab === tab));
         $('algo-dtab-desc').hidden = tab !== 'desc';
         $('algo-dtab-subs').hidden = tab !== 'subs';
+        $('algo-dtab-ai').hidden = tab !== 'ai';
+        $('algo-desc-scroll').classList.toggle('ai-mode', tab === 'ai');
         $('algo-desc-scroll').scrollTop = 0;
         if (tab === 'subs') loadProblemSubs();
+        else if (tab === 'ai') renderAiChat();
     }
 
     async function loadProblemSubs() {
@@ -1039,11 +1154,35 @@ class Program {
         $('algo-random').addEventListener('click', openRandomProblem);
         $('algo-run').addEventListener('click', runTest);
         $('algo-submit').addEventListener('click', submitCode);
+        $('algo-ai-open').addEventListener('click', () => {
+            switchDescTab('ai');
+            const t = $('algo-ai-text');
+            if (t) t.focus();
+        });
 
         // 题面 / 本题提交记录 标签
         $('algo-desc-tabs').addEventListener('click', e => {
             const b = e.target.closest('.lc-dtab');
             if (b) switchDescTab(b.dataset.dtab);
+        });
+
+        // AI 答疑面板
+        $('algo-dtab-ai').addEventListener('click', e => {
+            const quick = e.target.closest('[data-ai-q]');
+            if (quick) { sendAiQuestion(quick.dataset.aiQ); return; }
+            if (e.target.closest('#algo-ai-clear')) { resetAiChat(); renderAiChat(); return; }
+            if (e.target.closest('#algo-ai-send')) {
+                const t = $('algo-ai-text');
+                const v = t ? t.value : '';
+                sendAiQuestion(v);
+                return;
+            }
+        });
+        $('algo-dtab-ai').addEventListener('keydown', e => {
+            if (e.target.id === 'algo-ai-text' && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                sendAiQuestion(e.target.value);
+            }
         });
         $('algo-font-dec').addEventListener('click', () => {
             S.descFont = Math.max(12, S.descFont - 1);
