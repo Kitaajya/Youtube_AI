@@ -150,11 +150,11 @@ class Program {
 
     // ===================== AI 答疑（艾米丽·黛儿） =====================
     function aiTextHtml(text) {
-        let s = YT.esc(text == null ? '' : String(text));
-        s = s.replace(/^#{1,6}\s+(.+)$/gm, '<span class="lc-ai-h">$1</span>');
-        s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
-        s = s.replace(/`([^`\n]+)`/g, '<code class="lc-ic">$1</code>');
-        return s;
+        let s = text == null ? '' : String(text);
+        // 流式输出时围栏可能还没闭合，临时补齐，代码块可以边生成边成型
+        if ((s.match(/```/g) || []).length % 2 === 1) s += '\n```';
+        // 与主页 DeepSeek 助手共用同一套渲染：代码块 / 行内代码 / KaTeX 公式 / 标题 / 加粗
+        return YT.renderRich(s);
     }
 
     function resetAiChat() {
@@ -168,7 +168,7 @@ class Program {
         if (!box) return;
         const intro = `
             <div class="lc-ai-intro">
-                <h3>艾米丽·黛儿 · 本题答疑</h3>
+                <div class="lc-ai-intro-head"><img class="lc-ai-avatar" src="images/cs-avatar.png" alt=""><h3>艾米丽·黛儿 · 本题答疑</h3></div>
                 <p>只解答当前这道题。讲思路、解释样例、给参考代码都可以；无关问题会被拒绝。</p>
                 <div class="lc-ai-quick">
                     <button type="button" data-ai-q="讲讲解题思路">讲讲解题思路</button>
@@ -179,7 +179,7 @@ class Program {
             </div>`;
         const msgs = S.aiMsgs.map((m, i) => `
             <div class="lc-ai-msg ${m.role === 'user' ? 'user' : 'ai'}" id="algo-ai-msg-${i}">
-                <div class="lc-ai-role">${m.role === 'user' ? '我' : '艾米丽·黛儿'}</div>
+                <div class="lc-ai-role">${m.role === 'user' ? '我' : '<img class="lc-ai-avatar" src="images/cs-avatar.png" alt="">艾米丽·黛儿'}</div>
                 <div class="lc-ai-bubble">${aiTextHtml(m.content)}${m.streaming ? '<span class="lc-ai-caret"></span>' : ''}</div>
             </div>`).join('');
         box.innerHTML = `
