@@ -389,7 +389,9 @@ body.algo-solving .cs-panel { display: none !important; }
 .lc-tool-btn:hover { background: #2e2e2e; color: var(--lc-text); }
 #algo-focus.on { color: var(--lc-green); background: rgba(44, 187, 93, .12); }
 
-.lc-editor-wrap { flex: 1 1 auto; min-height: 120px; overflow: hidden; position: relative; background: #1e1e1e; }
+/* 固定高度容器：CodeMirror 的 height:100% 必须能解析到确定高度，否则会被内容撑高并被 overflow:hidden 裁掉 */
+.lc-editor-wrap { flex: 1 1 auto; min-height: 120px; overflow: hidden; position: relative; background: #1e1e1e; display: flex; }
+.lc-editor-wrap > #algo-editor { flex: 1 1 auto; min-width: 0; min-height: 0; height: 100%; }
 .lc-editor-status {
     flex-shrink: 0; height: 26px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between;
     font-size: 11.5px; color: var(--lc-text-3); background: #1b1b1b; border-top: 1px solid #262626;
