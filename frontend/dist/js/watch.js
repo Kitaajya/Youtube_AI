@@ -467,6 +467,70 @@
         };
     }
 
+    // ---------- 油币投币 ----------
+    const boostBtn = $('#btn-boost');
+    const boostPop = $('#boost-pop');
+    const boostNum = $('#boost-num');
+    const boostBalance = $('#boost-balance');
+    let boostInfo = null;
+
+    function paintBoost(info) {
+        boostInfo = info;
+        boostNum.textContent = info && info.video_boost ? YT.fmtNum(info.video_boost) : '0';
+        if (currentUserId) {
+            boostBalance.textContent = `余额 ${info ? info.balance : 0} 枚 · 已投 ${info ? info.my_boost : 0} 枚`;
+            const left = info ? Math.max(0, info.max_per_video - info.my_boost) : 3;
+            boostPop.querySelectorAll('[data-q]').forEach(b => { b.disabled = left <= 0 || Number(b.dataset.q) > left; });
+            boostBtn.title = left > 0 ? `投油币支持 UP 主（还可投 ${left} 枚）` : '这个视频你已经投满 3 枚了';
+        } else {
+            boostBalance.textContent = '登录后查看余额';
+        }
+    }
+
+    async function loadBoostInfo() {
+        try {
+            const r = await YT.api.get('/api/video/boost/info', { videoId: id, userId: currentUserId });
+            if (r.success && r.data) paintBoost(r.data);
+        } catch (e) { console.log('查询投币信息失败', e); }
+    }
+    if (currentUserId) loadBoostInfo();
+
+    if (boostBtn) {
+        boostBtn.onclick = e => {
+            e.stopPropagation();
+            if (!YT.requireLogin()) return;
+            boostPop.hidden = !boostPop.hidden;
+            if (!boostPop.hidden) loadBoostInfo();
+        };
+    }
+    document.addEventListener('click', e => {
+        if (boostPop && !boostPop.hidden && !boostPop.contains(e.target) && e.target !== boostBtn) boostPop.hidden = true;
+    });
+    if (boostPop) {
+        boostPop.addEventListener('click', async e => {
+            const b = e.target.closest('[data-q]');
+            if (!b || b.disabled) return;
+            b.disabled = true;
+            try {
+                const r = await YT.api.post('/api/video/boost', {
+                    videoId: id, userId: currentUserId, quantity: Number(b.dataset.q)
+                });
+                if (r.success && r.data) {
+                    paintBoost(r.data);
+                    boostPop.hidden = true;
+                    YT.toast(`投币成功，投出 ${r.data.quantity} 枚油币，余额 ${r.data.balance} 枚`);
+                } else {
+                    YT.toast((r && r.message) || '投币失败，请重试');
+                    await loadBoostInfo();
+                }
+            } catch (err) {
+                YT.toast('投币失败：' + (err.message || '网络异常'));
+            } finally {
+                b.disabled = false;
+            }
+        });
+    }
+
     // ---------- 收藏 ----------
     const favBtn = $('#btn-fav');
     if (currentUserId) favBtn.style.display = '';

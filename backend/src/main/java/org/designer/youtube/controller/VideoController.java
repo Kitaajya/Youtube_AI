@@ -226,6 +226,24 @@ public class VideoController {
     public Result<Map<String,Object>> cancelLike(@RequestParam long id, @RequestParam String userId) {
         return vs.cancelLike(id, userId);
     }
+    /**
+     * 油币投币：参数 videoId、userId（投币者）、quantity（1-3）。
+     * 返回 data：quantity / balance（我的余额）/ video_boost（视频获币）/ my_boost（我已投数量）
+     */
+    @PostMapping("/boost")
+    public Result<Map<String,Object>> sendBoosts(@RequestParam long videoId,
+                                                  @RequestParam String userId,
+                                                  @RequestParam int quantity) {
+        return vs.sendBoosts(videoId, userId, quantity);
+    }
+
+    /** 查询投币信息：我的余额、该视频获币数、我已投的数量 */
+    @GetMapping("/boost/info")
+    public Result<Map<String,Object>> boostInfo(@RequestParam long videoId,
+                                                 @RequestParam(required = false) String userId) {
+        return vs.getBoostInfo(videoId, userId == null ? "" : userId);
+    }
+
     //播放计数加一（播放页加载时调用一次，返回数据库回读的真实播放量）
     @PostMapping("/add/view")
     public Result<Map<String,Object>> addVideoView(@RequestParam long id) {

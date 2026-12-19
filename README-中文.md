@@ -88,6 +88,11 @@
 - **MySQL 为主、Redis 为辅（Cache-Aside 模式）**：数据库记录是唯一数据源，Redis Set 用于拦截重复点赞请求，避免高并发下形成数据库写热点。
 - **缓存一致性保证**：取消点赞时，直接把 Redis 计数重置为数据库最新值，彻底解决缓存与库不一致（刷新后数据归零）的 Bug。
 
+### 🪙 油币投币模块
+- **投币（boost）**：像 B 站一样给视频投「油币」，每人默认 100 枚；`user_information.boost` 是个人钱包，`video.boost` 是该视频收到的油币数。
+- **原子性**：投币者的扣币与视频的收币在一条 `UPDATE ... JOIN` 中完成，余额不足时整条语句不生效，避免并发超扣。
+- **规则**：单次 1~3 枚，同一个视频每人最多累计投 3 枚，不能给自己投；投币记录写入 `boost_record`，并给 UP 主发送通知。
+
 ### 💬 私信与群聊模块（新升级）
 - **一对一私信**：完整加载双向会话，支持文字、图片、视频、表情发送。
 - **服务端收件箱**：用 MySQL 8 窗口函数聚合每个会话的最后一条消息 + 未读数，换设备也不丢记录。
@@ -157,6 +162,7 @@ mysql -u root -p < sql/12_game_comment.sql          # 游戏评论表
 mysql -u root -p < sql/13_game_upload.sql           # game_center 的游戏包/版本字段
 mysql -u root -p < sql/13b_algorithm_platform.sql   # algorithm / exam_record / exam_question / submission + is_game_creator
 mysql -u root -p < sql/14_algorithm_bank.sql        # 100 道算法题库（必须在 13b 之后执行）
+mysql -u root -p < sql/15_boost.sql                 # 油币钱包字段、视频获币字段与投币流水表（可重复执行）
 ```
 
 ### 2. 修改配置
@@ -360,6 +366,7 @@ npm run build                 # 输出到 frontend/dist
 | `prohibit_words` | 违禁词 | 存放色情、暴力等词汇，用于昵称/私信拦截 |
 | `video` | 视频 | 自增主键，含 `is_short`、`duration_sec`、`cover_path` |
 | `video_like` | 视频点赞 | 联合主键（video_id, user_id） |
+| `boost_record` | 油币投币流水 | 记录 user_id/video_id/quantity，限制每视频每人累计最多 3 枚 |
 | `video_comment` | 视频评论 | parent_id 自关联，支持嵌套回复 |
 | `comment_like` | 评论点赞 | 联合主键（user_id, comment_id） |
 | `dynamic` | 动态 | - |
@@ -475,6 +482,8 @@ npm run build                 # 输出到 frontend/dist
 | GET | `/select/like/count` | `id`, `userId` | 查询点赞数及当前用户是否已点赞 |
 | POST | `/add/like` | `id`, `userId` | 点赞（MySQL 为主，Redis 拦截高并发重复点击） |
 | POST | `/cancel/like` | `id`, `userId` | 取消点赞（直接把 Redis 计数重置为 MySQL 最新值） |
+| POST | `/boost` | `videoId`, `userId`, `quantity` | 投油币（1~3 枚，同一视频每人最多累计 3 枚，不能投自己） |
+| GET | `/boost/info` | `videoId`, `userId`(可选) | 查询我的余额、视频获币数、我已投数量 |
 
 #### 评论与嵌套回复
 | 方法 | 路径 | 参数 | 说明 |

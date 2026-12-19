@@ -1234,3 +1234,30 @@ body.sb-resizing .sb-resize::after { background: var(--danger); }
     color: currentColor;
     pointer-events: none; /* 点击穿透到词本身，避免点图标时跳出链接 */
 }
+
+/* ---------- 播放页：油币投币 ---------- */
+.boost-wrap { position: relative; display: inline-flex; }
+.boost-btn { color: #d9a441; }
+.boost-btn:hover { background: rgba(217, 164, 65, .14); }
+.boost-btn:disabled { opacity: .6; cursor: not-allowed; }
+.boost-pop {
+    position: absolute; top: calc(100% + 8px); left: 0; z-index: 60;
+    width: 220px; padding: 12px; border-radius: 10px;
+    background: var(--surface-1); border: 1px solid var(--border);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .28);
+}
+.boost-pop[hidden] { display: none; }
+.boost-pop-head {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+    font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 10px;
+}
+.boost-pop-head span { font-size: 12px; font-weight: 400; color: var(--text-secondary); }
+.boost-opts { display: flex; gap: 6px; }
+.boost-opts button {
+    flex: 1; height: 32px; border-radius: 6px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text-primary); font: inherit; font-size: 13px;
+}
+.boost-opts button:hover:not(:disabled) { border-color: #d9a441; color: #d9a441; }
+.boost-opts button:disabled { opacity: .45; cursor: not-allowed; }
+.boost-pop-note { margin-top: 9px; font-size: 11.5px; color: var(--text-tertiary); }

@@ -1166,4 +1166,55 @@ public interface VideoMapper {
     update video set is_public=0 WHERE id=#{videoId} AND user_id=#{userId}
     """)
     int setVideoPrivate(@Param("videoId") long videoId,@Param("userId") String userId);
+
+    /**
+     * 投币boost，像B站那样实现投币，这个硬币叫油币。每人默认100个，可以增加和减少。
+     * <p>
+     * 投币者（sendUserId）向 videoId 对应的视频投币时，自己的钱包（user_information.boost）减少，
+     * 视频获币数（video.boost）增加。两条更新放在同一条 UPDATE 中，由数据库保证原子性；
+     * 同时用 {@code u.boost >= quantity} 作为条件，余额不足时整条语句不生效（返回 0），
+     * 避免先查后改带来并发超扣。
+     *
+     * @param sendUserId    投币者用户ID
+     * @param receiveUserId 视频发布者用户ID（同时校验视频归属，防止传错视频ID）
+     * @param videoId       视频ID
+     * @param quantity      本次投币数量，1-3
+     * @return 1 表示投币成功；0 表示余额不足或视频不属于 receiveUserId
+     * @since 2026/12/19/14:25
+     * @author Conan Doyle
+     */
+    @Update("""
+    UPDATE user_information u
+      JOIN video v ON v.id = #{videoId} AND v.user_id = #{receiveUserId}
+    SET u.boost = u.boost - #{quantity},
+        v.boost = v.boost + #{quantity}
+    WHERE u.user_id = #{sendUserId} AND u.boost >= #{quantity}
+    """)
+    int sendAndReceiveBoosts(@Param("sendUserId") String sendUserId,
+                             @Param("receiveUserId") String receiveUserId,
+                             @Param("videoId") long videoId,
+                             @Param("quantity") int quantity);
+
+    /** 记录一次投币流水（与上面的扣加动作放在同一事务里） */
+    @Insert("""
+    INSERT INTO boost_record(user_id, video_id, quantity) VALUES(#{userId}, #{videoId}, #{quantity})
+    """)
+    int insertBoostRecord(@Param("userId") String userId,
+                          @Param("videoId") long videoId,
+                          @Param("quantity") int quantity);
+
+    /** 某人对某视频累计已投的油币数（每个视频最多累计投 3 枚） */
+    @Select("""
+    SELECT COALESCE(SUM(quantity), 0) FROM boost_record WHERE user_id=#{userId} AND video_id=#{videoId}
+    """)
+    int sumMyBoostForVideo(@Param("userId") String userId, @Param("videoId") long videoId);
+
+    /** 查询个人油币余额 */
+    @Select("SELECT boost FROM user_information WHERE user_id=#{userId}")
+    Integer selectBoostBalance(@Param("userId") String userId);
+
+    /** 查询某个视频收到的油币数（展示 Youtuber 的获币数量） */
+    @Select("SELECT boost FROM video WHERE id=#{videoId}")
+    Integer selectVideoBoost(@Param("videoId") long videoId);
+
 }

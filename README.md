@@ -94,6 +94,12 @@ A floating assistant available on **every page**, including for guests who are n
 - **MySQL as Primary, Redis as Secondary (Cache-Aside Pattern)**: Database records are the single source of truth. Redis Sets are used to intercept duplicate like requests, avoiding database write hot spots under high concurrency.
 - **Cache Consistency Guarantee**: When unliking, the Redis count is directly reset to the latest database value, completely resolving cache and database inconsistency bugs (data resetting to zero after refresh).
 
+### 🪙 Boost (Coin) Module
+
+- **Boosting**: Like Bilibili's coins, users can spend "boost" coins on videos. Every user starts with 100; `user_information.boost` is the personal wallet and `video.boost` is the number of coins a video has received.
+- **Atomicity**: The sender's deduction and the video's credit happen in one `UPDATE ... JOIN`, so an insufficient balance makes the whole statement a no-op (no concurrent overspending).
+- **Rules**: 1-3 coins per action, at most 3 coins per video per user, no self-boosting. Each action is recorded in `boost_record` and notifies the uploader.
+
 ### 💬 Private Messaging and Group Chat Module (Newly Upgraded)
 
 - **One-on-One Private Messaging**: Complete loading of bidirectional conversations, supporting text, images, videos, and emoji sending.
@@ -170,6 +176,7 @@ mysql -u root -p < sql/12_game_comment.sql          # Game comments table
 mysql -u root -p < sql/13_game_upload.sql           # Package/version columns on game_center
 mysql -u root -p < sql/13b_algorithm_platform.sql   # algorithm / exam_record / exam_question / submission + is_game_creator
 mysql -u root -p < sql/14_algorithm_bank.sql        # 100 seeded algorithm problems (after 13b)
+mysql -u root -p < sql/15_boost.sql                 # Boost wallet / received count / record table (idempotent)
 ```
 
 ### 2. Modify Configuration
@@ -373,6 +380,7 @@ npm run build                 # Output goes to frontend/dist
 | `prohibit_words`           | Prohibited Words              | Stores pornographic, violent words for nickname/message interception              |
 | `video`                    | Videos                        | Auto-increment PK, includes `is_short`, `duration_sec`, `cover_path`              |
 | `video_like`               | Video Likes                   | Composite PK (video_id, user_id)                                                  |
+| `boost_record`             | Boost Records                 | user_id / video_id / quantity; max 3 coins per video per user                      |
 | `video_comment`            | Video Comments                | parent_id self-reference for nested replies                                       |
 | `comment_like`             | Comment Likes                 | Composite PK (user_id, comment_id)                                                |
 | `dynamic`                  | Feeds                         | -                                                                                 |
@@ -493,6 +501,8 @@ npm run build                 # Output goes to frontend/dist
 | GET    | `/select/like/count` | `id`, `userId` | Query video like count and whether current user liked it                    |
 | POST   | `/add/like`          | `id`, `userId` | Like (MySQL as primary, Redis intercepts high-concurrency duplicate clicks) |
 | POST   | `/cancel/like`       | `id`, `userId` | Unlike (Directly resets Redis count to latest MySQL value)                  |
+| POST   | `/boost`             | `videoId`, `userId`, `quantity` | Spend boost coins (1-3, max 3 per video per user, no self-boosting) |
+| GET    | `/boost/info`        | `videoId`, `userId`(opt) | Query wallet balance, video received coins, and my boosted amount   |
 
 #### Comments & Nested Replies
 

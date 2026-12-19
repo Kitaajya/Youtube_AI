@@ -320,6 +320,72 @@ public class VideoService {
 
         return Result.success("取消点赞成功", Map.of("like_count", finalCount, "liked", false));
     }
+    //***********************************************************油币投币模块***********************************************************
+    /**
+     * 投油币：像 B 站一样给视频投币。
+     * <p>
+     * 规则：单次 1-3 枚；同一个视频每人最多累计投 3 枚；不能给自己投；余额不足则失败。
+     * 扣钱包与视频收币由 Mapper 中的一条 UPDATE 原子完成，这里只负责校验、流水和通知。
+     *
+     * @param videoId    视频ID
+     * @param sendUserId 投币者用户ID
+     * @param quantity   本次投币数量（1-3）
+     */
+    @Transactional
+    public Result<Map<String,Object>> sendBoosts(long videoId, String sendUserId, int quantity) {
+        if (sendUserId == null || sendUserId.isBlank()) return Result.fail("请先登录后再投币");
+        if (quantity < 1 || quantity > 3) return Result.fail("每次只能投 1 到 3 枚油币");
+
+        Map<String,Object> owner = vm.selectVideoOwner(videoId);
+        if (owner == null || owner.get("user_id") == null) return Result.fail("视频不存在或已被删除");
+        String receiveUserId = String.valueOf(owner.get("user_id"));
+        if (receiveUserId.equals(sendUserId)) return Result.fail("不能给自己投币");
+
+        int already = vm.sumMyBoostForVideo(sendUserId, videoId);
+        if (already + quantity > 3) {
+            return Result.fail("这个视频你最多还能投 " + Math.max(0, 3 - already) + " 枚油币");
+        }
+
+        // 一条 SQL 同时完成「投币者扣币 + 视频加币」，余额不足时返回 0
+        int changed = vm.sendAndReceiveBoosts(sendUserId, receiveUserId, videoId, quantity);
+        if (changed == 0) return Result.fail("油币不足，无法投币");
+        vm.insertBoostRecord(sendUserId, videoId, quantity);
+
+        // 通知 UP 主（通知失败不影响投币本身）
+        try {
+            String title = owner.get("title") == null ? "你的视频" : String.valueOf(owner.get("title"));
+            String contents = "给你投了" + quantity + "枚油币：《" + title + "》";
+            if (contents.length() > 200) contents = contents.substring(0, 200);
+            vm.insertNotify(new RandomlyCreateID().createId(), receiveUserId, sendUserId,
+                    "boost", videoId, null, contents);
+        } catch (Exception e) {
+            log.warn("投币通知写入失败 videoId={}, sendUserId={}", videoId, sendUserId, e);
+        }
+
+        Map<String,Object> data = new HashMap<>();
+        Integer balance = vm.selectBoostBalance(sendUserId);
+        Integer videoBoost = vm.selectVideoBoost(videoId);
+        data.put("quantity", quantity);
+        data.put("balance", balance == null ? 0 : balance);
+        data.put("video_boost", videoBoost == null ? 0 : videoBoost);
+        data.put("my_boost", already + quantity);
+        data.put("max_per_video", 3);
+        return Result.success("投币成功", data);
+    }
+
+    /** 查询投币信息：我的余额、该视频获币数、我已投的数量 */
+    public Result<Map<String,Object>> getBoostInfo(long videoId, String userId) {
+        if (vm.countVideo(videoId) == 0) return Result.fail("视频不存在或已被删除");
+        Map<String,Object> data = new HashMap<>();
+        Integer balance = userId == null || userId.isBlank() ? null : vm.selectBoostBalance(userId);
+        Integer videoBoost = vm.selectVideoBoost(videoId);
+        data.put("balance", balance == null ? 0 : balance);
+        data.put("video_boost", videoBoost == null ? 0 : videoBoost);
+        data.put("my_boost", userId == null || userId.isBlank() ? 0 : vm.sumMyBoostForVideo(userId, videoId));
+        data.put("max_per_video", 3);
+        return Result.success(data);
+    }
+
     //建立收藏夹，不是把视频放进收藏夹里，因为收藏夹还没创建呢！
     public Result<Map<String,Object>> createLikeFormat(String pList,
                                                        String userId,

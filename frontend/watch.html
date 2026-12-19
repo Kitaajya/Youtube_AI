@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="css/vars.css">
     <script>(function(){try{var s=localStorage.getItem('yt-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
     <link rel="stylesheet" href="css/dark.css">
-    <link rel="stylesheet" href="css/style.css?v=26">
+    <link rel="stylesheet" href="css/style.css?v=27">
 </head>
 <body>
 <div id="app-header"></div>
@@ -40,6 +40,22 @@
                  </span>
                 <span id="like-num" class="like-num">0</span>
             </button>
+
+            <div class="boost-wrap">
+                <button id="btn-boost" class="like-btn boost-btn" type="button" title="投油币支持 UP 主">
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9 10h4.5a1.5 1.5 0 0 1 0 3H10.5a1.5 1.5 0 0 0 0 3H15"/></svg>
+                    <span id="boost-num" class="like-num">0</span>
+                </button>
+                <div class="boost-pop" id="boost-pop" hidden>
+                    <div class="boost-pop-head">投油币 <span id="boost-balance">登录后查看余额</span></div>
+                    <div class="boost-opts">
+                        <button type="button" data-q="1">1 枚</button>
+                        <button type="button" data-q="2">2 枚</button>
+                        <button type="button" data-q="3">3 枚</button>
+                    </div>
+                    <div class="boost-pop-note">每个视频最多累计投 3 枚</div>
+                </div>
+            </div>
 
             <button class="btn sm" id="btn-fav" style="display:none;">&#128278; 收藏</button>
             <!-- 作者专用“三个竖线”菜单：修改标题 / 隐私设置 / 删除 -->
@@ -115,6 +131,6 @@
 
 <script src="js/theme.js?v=1"></script>
 <script src="js/common.js?v=42"></script>
-<script src="js/watch.js?v=28"></script>
+<script src="js/watch.js?v=29"></script>
 </body>
 </html>
