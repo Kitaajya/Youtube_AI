@@ -210,15 +210,16 @@ algorithm.judge.dotnet.tfm=net10.0
 
 **使用步骤**：
 
-1. **直接双击桌面上的 `Youtube_AI` 图标**即可启动（无黑框、无窗口闪现）。快捷方式实际调用 `desktop/edge-app/Youtube_AI.vbs`（由 `wscript.exe` 隐藏执行），全程静默：检测 8080 后端 → 未启动则隐藏拉起 jar → 就绪后用 Edge 应用模式打开独立窗口。
-2. 需要看启动过程排查时，可改用项目内 `desktop/edge-app/Youtube_AI.bat`（会显示控制台输出，仅作诊断用）。
-3. 重建桌面快捷方式：运行 `desktop/edge-app/创建桌面快捷方式.vbs`，或在快捷方式属性里把目标设为 `wscript.exe`、参数设为 `"<项目>\desktop\edge-app\Youtube_AI.vbs"`、图标设为 `app.ico`。
+1. **直接双击桌面上的 `Youtube_AI` 图标**即可启动（无黑框、无窗口闪现、不依赖脚本宿主）。
+2. 快捷方式直接指向 `msedge.exe`：以 `--app` 模式打开 `desktop/edge-app/splash.html` 启动画面（独立的 `_browserdata` 用户数据目录）；页面探测到本地 8080 就绪后自动跳转到应用首页。
+3. 后端由 Windows 计划任务 **`YoutubeAI-Backend`** 在用户登录 15 秒后以 `javaw.exe` 静默拉起（GUI 进程，无任何控制台窗口），崩溃自动重试 3 次。手动启动/重启：`schtasks /run /tn YoutubeAI-Backend`。
+4. 诊断用（会显示控制台输出）：项目内 `desktop/edge-app/Youtube_AI.bat`、`run-backend.bat`；重装/迁移后可在项目根执行 `desktop/edge-app/注册开机自启.ps1` 重建计划任务（见该目录说明）。
 
 说明：
 - 使用独立的用户数据目录 `desktop/edge-app/_browserdata`（项目目录内，不写 C 盘），与日常浏览隔离。
-- 日志写在 `desktop/edge-app/launch.log`，后端输出在 `backend.log`。
-- 前置条件同下（JDK 21 + MySQL + Redis + Ollama，后端 jar 已打包）。
-- 关闭窗口后后端进程会继续运行（下次启动直接复用）；如需彻底关闭，在任务管理器结束对应的 java 进程即可。
+- 后端日志在 `desktop/edge-app/backend.log`；`launch.log` 为旧脚本启动器的日志。
+- 前置条件同下（JDK 21 + MySQL + Redis + Ollama，后端 jar 已打包）；当前任务使用本机 `C:\Program Files\Java\jdk-24\bin\javaw.exe`，换 JDK 路径后需重建计划任务。
+- 关闭窗口后后端进程继续运行（下次秒开）；如需彻底关闭，在任务管理器结束 `javaw.exe` 即可。为什么不用 VBS 启动器：本机安全软件会静默拦截资源管理器双击触发的脚本宿主进程，导致"点了没反应"。
 
 #### 方案 B：Electron 独立 exe（备选）
 
@@ -304,8 +305,11 @@ npm run build                 # 输出到 frontend/dist
 │
 ├── desktop/                        # 桌面客户端
 │   ├── edge-app/                   # 方案A：Edge 应用模式（推荐，无需 exe）
-│   │   ├── Youtube_AI.vbs          # 推荐入口：隐藏窗口启动器（无黑框）
-│   │   ├── Youtube_AI.bat          # 诊断用：带控制台输出的启动器
+│   │   ├── splash.html              # 启动画面页（后端就绪后自动跳转首页）
+│   │   ├── 注册开机自启.ps1          # 注册计划任务：登录后 javaw 静默拉起后端
+│   │   ├── 创建桌面快捷方式.vbs      # 在桌面生成指向 Edge 的静默快捷方式
+│   │   ├── Youtube_AI.vbs           # 备用隐藏启动器（安全软件拦脚本宿主的机器不可用）
+│   │   ├── Youtube_AI.bat           # 诊断用：带控制台输出的启动器
 │   │   ├── run-backend.bat         # 后台拉起 Spring Boot 后端
 │   │   ├── launch.vbs              # 备用启动器（可能被安全策略拦截）
 │   │   ├── 创建桌面快捷方式.vbs     # 备用：生成桌面图标

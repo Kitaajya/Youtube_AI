@@ -225,11 +225,12 @@ Uses the built-in Microsoft Edge in `--app` mode to open the site as a **chromel
 
 **Usage**:
 
-1. **Double-click the `Youtube_AI` icon on the desktop** — the window opens silently, with no console flash at all. The shortcut runs `desktop/edge-app/Youtube_AI.vbs` via `wscript.exe` in hidden mode: check backend on 8080 → start the jar hidden if needed → open the Edge app window once ready.
-2. For troubleshooting with visible console output, use `desktop/edge-app/Youtube_AI.bat` instead (diagnostic only).
-3. To recreate the desktop shortcut: run `desktop/edge-app/创建桌面快捷方式.vbs`, or set the shortcut target to `wscript.exe` with arguments `"<project>\desktop\edge-app\Youtube_AI.vbs"` and icon `app.ico`.
+1. **Double-click the `Youtube_AI` icon on the desktop** — no console flash, no script host involved.
+2. The shortcut targets `msedge.exe` directly: it opens `desktop/edge-app/splash.html` in `--app` mode (with the isolated `_browserdata` profile); the splash page polls the local backend on 8080 and jumps to the app home as soon as it is ready.
+3. The backend is started silently by the Windows scheduled task **`YoutubeAI-Backend`** 15s after user logon using `javaw.exe` (a GUI process – no console window at all), with up to 3 automatic restarts on failure. Manual start/restart: `schtasks /run /tn YoutubeAI-Backend`.
+4. For diagnostics with visible console output use `desktop/edge-app/Youtube_AI.bat` / `run-backend.bat` inside the project. On a new machine, recreate the task with the helper in `desktop/edge-app/`.
 
-Notes: uses an isolated user-data dir `desktop/edge-app/_browserdata` (inside the project dir, nothing written to C drive); logs go to `desktop/edge-app/launch.log` (backend output in `backend.log`). Prerequisites are the same as below (JDK 21 + MySQL + Redis + Ollama, backend jar packaged). Closing the window leaves the backend running for reuse; end the java process in Task Manager to stop it fully.
+Notes: uses an isolated user-data dir `desktop/edge-app/_browserdata` (inside the project dir, nothing written to C drive); backend logs go to `desktop/edge-app/backend.log` (`launch.log` belongs to the legacy script launchers). Prerequisites are the same as below (JDK 21 + MySQL + Redis + Ollama, backend jar packaged); the registered task uses `C:\Program Files\Java\jdk-24\bin\javaw.exe` – rebuild it if your JDK path differs. Closing the window leaves the backend running (instant reopen); end `javaw.exe` in Task Manager to stop it fully. Why not a script launcher: on this machine the security software silently blocks script-host processes launched by double-click in Explorer.
 
 #### Option B: Electron standalone exe (alternative)
 
@@ -314,8 +315,11 @@ npm run build                 # Output goes to frontend/dist
 │
 ├── desktop/                        # Desktop clients
 │   ├── edge-app/                   # Option A: Edge App Mode (recommended, no exe)
-│   │   ├── Youtube_AI.vbs          # Recommended launcher (hidden window, no console flash)
-│   │   ├── Youtube_AI.bat          # Diagnostic launcher (shows console output)
+│   │   ├── splash.html              # Splash page (jumps to app once backend is ready)
+│   │   ├── 注册开机自启.ps1          # Register the logon scheduled task (javaw, silent)
+│   │   ├── 创建桌面快捷方式.vbs      # Create the Edge-targeted silent desktop shortcut
+│   │   ├── Youtube_AI.vbs           # Fallback hidden launcher (blocked where script hosts are blocked)
+│   │   ├── Youtube_AI.bat           # Diagnostic launcher (shows console output)
 │   │   ├── run-backend.bat         # Start Spring Boot backend in background
 │   │   ├── launch.vbs              # Fallback launcher (may be blocked)
 │   │   ├── 创建桌面快捷方式.vbs     # Fallback: create desktop shortcut
