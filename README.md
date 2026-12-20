@@ -225,10 +225,9 @@ Uses the built-in Microsoft Edge in `--app` mode to open the site as a **chromel
 
 **Usage**:
 
-1. **Double-click `启动Youtube_AI.bat` on the desktop** (or `desktop/edge-app/Youtube_AI.bat` inside the project). This is the only recommended entry point.
-2. Startup flow: check port 8080 → if down, auto-start the backend jar → wait until ready → open the Edge app window.
-3. The launcher is a plain batch file: it needs no VBScript host and runs no unsigned exe, so it also works on machines where the script host is blocked by security software.
-4. The old `launch.vbs` / `创建桌面快捷方式.vbs` are kept as fallback only; prefer the `.bat` entry above.
+1. **Double-click the `Youtube_AI` icon on the desktop** — the window opens silently, with no console flash at all. The shortcut runs `desktop/edge-app/Youtube_AI.vbs` via `wscript.exe` in hidden mode: check backend on 8080 → start the jar hidden if needed → open the Edge app window once ready.
+2. For troubleshooting with visible console output, use `desktop/edge-app/Youtube_AI.bat` instead (diagnostic only).
+3. To recreate the desktop shortcut: run `desktop/edge-app/创建桌面快捷方式.vbs`, or set the shortcut target to `wscript.exe` with arguments `"<project>\desktop\edge-app\Youtube_AI.vbs"` and icon `app.ico`.
 
 Notes: uses an isolated user-data dir `desktop/edge-app/_browserdata` (inside the project dir, nothing written to C drive); logs go to `desktop/edge-app/launch.log` (backend output in `backend.log`). Prerequisites are the same as below (JDK 21 + MySQL + Redis + Ollama, backend jar packaged). Closing the window leaves the backend running for reuse; end the java process in Task Manager to stop it fully.
 
@@ -315,7 +314,8 @@ npm run build                 # Output goes to frontend/dist
 │
 ├── desktop/                        # Desktop clients
 │   ├── edge-app/                   # Option A: Edge App Mode (recommended, no exe)
-│   │   ├── Youtube_AI.bat          # Recommended launcher (plain batch)
+│   │   ├── Youtube_AI.vbs          # Recommended launcher (hidden window, no console flash)
+│   │   ├── Youtube_AI.bat          # Diagnostic launcher (shows console output)
 │   │   ├── run-backend.bat         # Start Spring Boot backend in background
 │   │   ├── launch.vbs              # Fallback launcher (may be blocked)
 │   │   ├── 创建桌面快捷方式.vbs     # Fallback: create desktop shortcut

@@ -1,25 +1,26 @@
-' åœ¨æ¡Œé¢åˆ›å»º "Youtube_AI" å¿«æ·æ–¹å¼ï¼ŒæŒ‡å‘ Edge åº”ç”¨æ¨¡å¼å¯åŠ¨å™¨
+' ÔÚ×ÀÃæ´´½¨ "Youtube_AI" ¿ì½İ·½Ê½£¨Òş²Ø´°¿ÚÆô¶¯£¬ÎŞºÚ¿ò£©
 Option Explicit
-Dim fso, shell, baseDir, launcher, icon, desktop, lnk
+Dim fso, shell, baseDir, script, icon, desktop, lnkPath, lnk
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set shell = CreateObject("WScript.Shell")
 
 baseDir = fso.GetParentFolderName(WScript.ScriptFullName)
-launcher = fso.BuildPath(baseDir, "launch.vbs")
+script = fso.BuildPath(baseDir, "Youtube_AI.vbs")
 icon = fso.BuildPath(baseDir, "app.ico")
 desktop = shell.SpecialFolders("Desktop")
-lnk = fso.BuildPath(desktop, "Youtube_AI.lnk")
+lnkPath = fso.BuildPath(desktop, "Youtube_AI.lnk")
 
-If Not fso.FileExists(launcher) Then
-    MsgBox "ç¼ºå°‘å¯åŠ¨å™¨: " & launcher, 48, "å¤±è´¥"
+If Not fso.FileExists(script) Then
+    MsgBox "È±ÉÙÆô¶¯Æ÷: " & script, 48, "Ê§°Ü"
     WScript.Quit 1
 End If
 
-Set lnk = shell.CreateShortcut(lnk)
-lnk.TargetPath = launcher
+Set lnk = shell.CreateShortcut(lnkPath)
+lnk.TargetPath = shell.ExpandEnvironmentStrings("%WinDir%") & "\System32\wscript.exe"
+lnk.Arguments = """" & script & """"
 lnk.WorkingDirectory = baseDir
-lnk.Description = "Youtube_AI æ¡Œé¢å®¢æˆ·ç«¯ï¼ˆEdge åº”ç”¨æ¨¡å¼ï¼‰"
+lnk.Description = "Youtube_AI ×ÀÃæ¿Í»§¶Ë£¨Edge Ó¦ÓÃÄ£Ê½£¬¾²Ä¬Æô¶¯£©"
 If fso.FileExists(icon) Then lnk.IconLocation = icon & ",0"
 lnk.Save
 
-MsgBox "æ¡Œé¢å¿«æ·æ–¹å¼å·²åˆ›å»ºï¼šYoutube_AI" & vbCrLf & vbCrLf & "åŒå‡»å³å¯å¯åŠ¨ç‹¬ç«‹çª—å£å®¢æˆ·ç«¯ã€‚", 64, "å®Œæˆ"
+MsgBox "×ÀÃæ¿ì½İ·½Ê½ÒÑ´´½¨£ºYoutube_AI" & vbCrLf & vbCrLf & "Ë«»÷¼´¿É¾²Ä¬Æô¶¯¶ÀÁ¢´°¿Ú¿Í»§¶Ë¡£", 64, "Íê³É"

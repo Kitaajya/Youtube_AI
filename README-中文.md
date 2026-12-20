@@ -210,10 +210,9 @@ algorithm.judge.dotnet.tfm=net10.0
 
 **使用步骤**：
 
-1. **直接双击桌面上的 `启动Youtube_AI.bat`**（或项目内 `desktop/edge-app/Youtube_AI.bat`）即可启动。这是唯一推荐的入口。
-2. 启动流程：检测 8080 端口 → 未启动则自动拉起后端 jar → 等待就绪 → 用 Edge 应用模式打开独立窗口。
-3. 启动器是纯批处理，不依赖 VBS 脚本宿主，也不会运行未签名的 exe；已被安全软件拦截脚本宿主的机器也能正常使用。
-4. 旧的 `launch.vbs` / `创建桌面快捷方式.vbs` 保留作备用，但在本机被安全策略拦截，请优先使用上面的 `.bat` 入口。
+1. **直接双击桌面上的 `Youtube_AI` 图标**即可启动（无黑框、无窗口闪现）。快捷方式实际调用 `desktop/edge-app/Youtube_AI.vbs`（由 `wscript.exe` 隐藏执行），全程静默：检测 8080 后端 → 未启动则隐藏拉起 jar → 就绪后用 Edge 应用模式打开独立窗口。
+2. 需要看启动过程排查时，可改用项目内 `desktop/edge-app/Youtube_AI.bat`（会显示控制台输出，仅作诊断用）。
+3. 重建桌面快捷方式：运行 `desktop/edge-app/创建桌面快捷方式.vbs`，或在快捷方式属性里把目标设为 `wscript.exe`、参数设为 `"<项目>\desktop\edge-app\Youtube_AI.vbs"`、图标设为 `app.ico`。
 
 说明：
 - 使用独立的用户数据目录 `desktop/edge-app/_browserdata`（项目目录内，不写 C 盘），与日常浏览隔离。
@@ -305,7 +304,8 @@ npm run build                 # 输出到 frontend/dist
 │
 ├── desktop/                        # 桌面客户端
 │   ├── edge-app/                   # 方案A：Edge 应用模式（推荐，无需 exe）
-│   │   ├── Youtube_AI.bat          # 推荐入口：纯批处理启动器
+│   │   ├── Youtube_AI.vbs          # 推荐入口：隐藏窗口启动器（无黑框）
+│   │   ├── Youtube_AI.bat          # 诊断用：带控制台输出的启动器
 │   │   ├── run-backend.bat         # 后台拉起 Spring Boot 后端
 │   │   ├── launch.vbs              # 备用启动器（可能被安全策略拦截）
 │   │   ├── 创建桌面快捷方式.vbs     # 备用：生成桌面图标
