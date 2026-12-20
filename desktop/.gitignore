@@ -1,0 +1,11 @@
+node_modules/
+npm-cache/
+build/
+diag-release/
+dist/
+dist-*/
+release/
+_browserdata/
+*.log
+*_test*.js
+_test*

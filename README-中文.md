@@ -200,6 +200,67 @@ algorithm.judge.dotnet.tfm=net10.0
 
 项目已拆分为 `backend/`（Spring Boot API）和 `frontend/`（Vite 多页面前端），需要**分别启动**。
 
+### 🖥️ 桌面客户端
+
+项目提供两种独立窗口的桌面方案，**推荐方案 A**。
+
+#### 方案 A：Edge 应用模式（推荐，无需 exe）
+
+用系统自带的 Microsoft Edge 以 `--app` 模式打开应用，得到**无地址栏、无标签栏的独立窗口**，体验接近原生客户端。因为它不使用未签名的 exe，所以不会被 Windows SmartScreen / 360 / EDR 拦截——适合安全软件管控严格、不允许运行未知 exe 的机器。
+
+**使用步骤**：
+
+1. **直接双击桌面上的 `启动Youtube_AI.bat`**（或项目内 `desktop/edge-app/Youtube_AI.bat`）即可启动。这是唯一推荐的入口。
+2. 启动流程：检测 8080 端口 → 未启动则自动拉起后端 jar → 等待就绪 → 用 Edge 应用模式打开独立窗口。
+3. 启动器是纯批处理，不依赖 VBS 脚本宿主，也不会运行未签名的 exe；已被安全软件拦截脚本宿主的机器也能正常使用。
+4. 旧的 `launch.vbs` / `创建桌面快捷方式.vbs` 保留作备用，但在本机被安全策略拦截，请优先使用上面的 `.bat` 入口。
+
+说明：
+- 使用独立的用户数据目录 `desktop/edge-app/_browserdata`（项目目录内，不写 C 盘），与日常浏览隔离。
+- 日志写在 `desktop/edge-app/launch.log`，后端输出在 `backend.log`。
+- 前置条件同下（JDK 21 + MySQL + Redis + Ollama，后端 jar 已打包）。
+- 关闭窗口后后端进程会继续运行（下次启动直接复用）；如需彻底关闭，在任务管理器结束对应的 java 进程即可。
+
+#### 方案 B：Electron 独立 exe（备选）
+
+项目也提供基于 Electron 的独立 Windows 桌面客户端，双击即用、有独立窗口和任务栏图标，体验类似 B 站客户端。客户端会自动拉起本机 Spring Boot 后端，无需手动开两个终端。
+
+> 注意：exe 未做代码签名，在开启 SmartScreen / 360 主防的机器上可能被拦截。若遇到"双击没反应 / 闪退"，请改用上面的方案 A，或将 exe 加入 360 白名单并允许 SmartScreen 运行。
+
+**前置条件**：JDK 21、MySQL、Redis、Ollama 已安装并可正常启动（AI 功能依赖 Ollama），且后端 jar 已打包：
+
+```bash
+cd backend && ./mvnw clean package -DskipTests    # Windows 用 mvnw.cmd
+# 产物：backend/target/Youtube-0.0.1-SNAPSHOT.jar
+```
+
+**开发模式运行**（改代码后即时生效）：
+
+```bash
+cd desktop
+npm install
+npm start
+```
+
+**打包成独立 exe**（输出 `desktop/dist-portable/`，单文件绿色版）：
+
+```bash
+cd desktop
+npm run dist
+# 产出：dist-portable/Youtube_AI 1.0.0.exe —— 约 168MB 单文件，内含全部依赖
+# 已复制到 desktop/release/Youtube_AI_桌面版.exe，双击即用
+```
+
+> 交付形态说明：采用 **portable 单文件** 而非 NSIS 安装包。原因是本环境无法执行打包过程中生成的临时 exe（NSIS 需要执行它来提取卸载程序），导致 NSIS 安装包只有 259KB 的空壳，运行时报 "Error writing temporary file"。portable 方案不依赖该步骤，产出的单文件已验证内嵌完整数据（约 168MB），双击即可运行，无需安装。
+
+> 打包产物（exe / win-unpacked 等）未纳入 Git，克隆后需按上面的命令自行生成。日常使用推荐方案 A，无需打包。
+
+双击 `Youtube_AI_桌面版.exe` 即可启动，无需安装、无需解压到固定目录。启动流程：显示启动页 → 检测 MySQL/Redis/Ollama 并提示 → 检测 8080 端口，未启动则自动拉起后端 jar → 后端就绪后打开主窗口。退出客户端时会同时关闭它拉起的后端进程。
+
+**配置**：`desktop/config.json` 可调整后端端口、jar 路径、启动超时、依赖进程名等。客户端会把打包内的 `frontend-dist` 覆盖给 Spring 的静态资源目录，因此安装后无需依赖开发目录。
+
+**常见问题**：若提示"后端启动超时"，多半是 MySQL/Redis 未启动或 8080 被占用，启动页/弹窗会显示后端日志末尾帮助定位。需要保持 AI 功能时，请确认 Ollama 已加载 `deepseek-r1:8b` 模型。
+
 **方式一：一键脚本（推荐）**
 
 双击 `startYoutubeAI-分离版.bat`（分离版）。脚本会自动检查环境、打包后端、启动前端，并打开两个服务窗口。
@@ -241,6 +302,20 @@ npm run build                 # 输出到 frontend/dist
 ├── README-中文.md                   # 项目文档（中文版）
 ├── cs-avatar.png                   # 智能客服图标（文档预览用）
 ├── startYoutubeAI-分离版.bat        # 一键启动（分离版，推荐）
+│
+├── desktop/                        # 桌面客户端
+│   ├── edge-app/                   # 方案A：Edge 应用模式（推荐，无需 exe）
+│   │   ├── Youtube_AI.bat          # 推荐入口：纯批处理启动器
+│   │   ├── run-backend.bat         # 后台拉起 Spring Boot 后端
+│   │   ├── launch.vbs              # 备用启动器（可能被安全策略拦截）
+│   │   ├── 创建桌面快捷方式.vbs     # 备用：生成桌面图标
+│   │   └── app.ico                 # 快捷方式图标
+│   ├── package.json                # 方案B：Electron + electron-builder 配置
+│   ├── config.json                 # 后端端口/jar 路径/依赖检测等配置
+│   ├── main.js                     # 主进程：窗口管理 + 自动拉起后端
+│   ├── preload.js                  # 预加载桥接
+│   ├── splash.html                 # 启动页
+│   └── icons/                      # 应用图标（PNG/ICO）
 │
 ├── backend/                        # Spring Boot 后端（仅 API，不内置页面）
 │   ├── pom.xml

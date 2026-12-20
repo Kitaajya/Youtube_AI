@@ -1,0 +1,15 @@
+{
+  "backendPort": 8080,
+  "backendHost": "127.0.0.1",
+  "backendJar": "Youtube-0.0.1-SNAPSHOT.jar",
+  "backendJarFallback": "../backend/target/Youtube-0.0.1-SNAPSHOT.jar",
+  "frontendDir": "frontend-dist",
+  "backendStartTimeoutMs": 120000,
+  "backendPollMs": 800,
+  "javaCmd": "java",
+  "dependencies": [
+    { "name": "MySQL", "process": "mysqld", "hint": "请先启动 MySQL 服务（net start MySQL 或服务管理器），并确认数据库 youtube 与账号 youtube_app 已创建。" },
+    { "name": "Redis", "process": "redis-server", "hint": "请先启动 redis-server.exe（监听 6379）。" },
+    { "name": "Ollama", "process": "ollama", "hint": "请启动 Ollama 并确认已安装模型 deepseek-r1:8b，否则 AI 功能不可用。" }
+  ]
+}

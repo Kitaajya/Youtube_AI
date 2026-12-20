@@ -1,0 +1,59 @@
+{
+  "name": "youtube-ai-desktop",
+  "version": "1.0.0",
+  "description": "Youtube_AI 桌面客户端（自动拉起本机 Spring Boot 后端）",
+  "main": "main.js",
+  "author": "Designer",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --x64",
+    "dir": "electron-builder --dir"
+  },
+  "devDependencies": {
+    "electron": "^38.8.6",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "org.designer.youtube.desktop",
+    "productName": "Youtube_AI",
+    "directories": {
+      "output": "diag-release"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "splash.html",
+      "config.json",
+      "icons/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "../backend/target/Youtube-0.0.1-SNAPSHOT.jar",
+        "to": "backend/Youtube-0.0.1-SNAPSHOT.jar"
+      },
+      {
+        "from": "../frontend/dist",
+        "to": "frontend-dist"
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "icons/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Youtube_AI"
+    }
+  }
+}

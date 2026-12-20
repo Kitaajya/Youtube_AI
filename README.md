@@ -215,6 +215,63 @@ algorithm.judge.dotnet.tfm=net10.0
 
 The project has been split into `backend/` (Spring Boot API) and `frontend/` (Vite multi-page frontend), which need to be **started separately**.
 
+### 🖥️ Desktop App
+
+Two desktop-window options are provided — **Option A is recommended**.
+
+#### Option A: Edge App Mode (recommended, no exe required)
+
+Uses the built-in Microsoft Edge in `--app` mode to open the site as a **chromeless standalone window** (no address bar, no tabs), close to a native client. Since it never runs an unsigned exe, it is not blocked by Windows SmartScreen, 360, or EDR — ideal for machines with strict security software.
+
+**Usage**:
+
+1. **Double-click `启动Youtube_AI.bat` on the desktop** (or `desktop/edge-app/Youtube_AI.bat` inside the project). This is the only recommended entry point.
+2. Startup flow: check port 8080 → if down, auto-start the backend jar → wait until ready → open the Edge app window.
+3. The launcher is a plain batch file: it needs no VBScript host and runs no unsigned exe, so it also works on machines where the script host is blocked by security software.
+4. The old `launch.vbs` / `创建桌面快捷方式.vbs` are kept as fallback only; prefer the `.bat` entry above.
+
+Notes: uses an isolated user-data dir `desktop/edge-app/_browserdata` (inside the project dir, nothing written to C drive); logs go to `desktop/edge-app/launch.log` (backend output in `backend.log`). Prerequisites are the same as below (JDK 21 + MySQL + Redis + Ollama, backend jar packaged). Closing the window leaves the backend running for reuse; end the java process in Task Manager to stop it fully.
+
+#### Option B: Electron standalone exe (alternative)
+
+A standalone Windows client built with Electron is also available — double-click to launch, with its own window and taskbar icon. It automatically starts the local Spring Boot backend.
+
+> Note: the exe is unsigned and may be blocked on machines with SmartScreen / 360 active. If it "does nothing / flashes and closes", use Option A instead, or add the exe to the 360 whitelist and allow it through SmartScreen.
+
+**Prerequisites**: JDK 21, MySQL, Redis, and Ollama installed and runnable (Ollama is required for AI features), and the backend jar packaged:
+
+```bash
+cd backend && ./mvnw clean package -DskipTests    # use mvnw.cmd on Windows
+# output: backend/target/Youtube-0.0.1-SNAPSHOT.jar
+```
+
+**Development mode** (reflects code changes immediately):
+
+```bash
+cd desktop
+npm install
+npm start
+```
+
+**Build the standalone exe** (output in `desktop/dist-portable/`, single-file portable build):
+
+```bash
+cd desktop
+npm run dist
+# Produces: dist-portable/Youtube_AI 1.0.0.exe — ~168MB single file with all dependencies embedded
+# Already copied to desktop/release/Youtube_AI_桌面版.exe — double-click to run
+```
+
+> Delivery format: a **portable single-file exe** is used instead of an NSIS installer. Reason: this environment cannot execute the temporary exe generated during the build (NSIS must run it to extract the uninstaller), which left a 259KB empty installer that reports "Error writing temporary file" at runtime. The portable target avoids that step; the resulting single file was verified to embed the complete data (~168MB) and runs with a double click — no installation needed.
+
+> Build artifacts (exe / win-unpacked, etc.) are not tracked in Git; generate them with the command above after cloning. Option A needs no build at all.
+
+Double-click `Youtube_AI_桌面版.exe` to launch — no install and no fixed extraction directory required. Startup flow: splash screen → detect MySQL/Redis/Ollama with hints → check port 8080, auto-start the backend jar if down → open the main window once ready. Closing the client also stops the backend process it launched.
+
+**Configuration**: `desktop/config.json` lets you change the backend port, jar path, startup timeout, and dependency process names. The client overrides Spring's static resource root with the packaged `frontend-dist`, so no development directory is needed after installation.
+
+**Troubleshooting**: If "backend startup timeout" appears, it's usually because MySQL/Redis isn't running or port 8080 is occupied; the splash/error dialog prints the tail of the backend log to help diagnose. For AI features, make sure Ollama has the `deepseek-r1:8b` model loaded.
+
 **Method 1: One-Click Script (Recommended)**
 
 Double-click `startYoutubeAI-分离版.bat` (Separated Version). The script will automatically check the environment, package the backend, start the frontend, and open two service windows.
@@ -255,6 +312,20 @@ npm run build                 # Output goes to frontend/dist
 ├── LICENSE                         # Open Source License
 ├── README.md                       # Project Documentation
 ├── startYoutubeAI-分离版.bat        # One-click startup (Separated Version, Recommended)
+│
+├── desktop/                        # Desktop clients
+│   ├── edge-app/                   # Option A: Edge App Mode (recommended, no exe)
+│   │   ├── Youtube_AI.bat          # Recommended launcher (plain batch)
+│   │   ├── run-backend.bat         # Start Spring Boot backend in background
+│   │   ├── launch.vbs              # Fallback launcher (may be blocked)
+│   │   ├── 创建桌面快捷方式.vbs     # Fallback: create desktop shortcut
+│   │   └── app.ico                 # Shortcut icon
+│   ├── package.json                # Option B: Electron + electron-builder config
+│   ├── config.json                 # Backend port / jar path / dependency checks
+│   ├── main.js                     # Main process: window management + backend autostart
+│   ├── preload.js                  # Preload bridge
+│   ├── splash.html                 # Startup splash screen
+│   └── icons/                      # App icons (PNG/ICO)
 │
 ├── backend/                        # Spring Boot Backend (API only, no built-in pages)
 │   ├── pom.xml

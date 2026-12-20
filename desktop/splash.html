@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>正在启动</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    background: linear-gradient(160deg, #16161d 0%, #0c0c11 100%);
+    color: #e8e8ee;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    height: 100vh; overflow: hidden;
+    -webkit-user-select: none; user-select: none;
+  }
+  .logo {
+    width: 108px; height: 108px;
+    border-radius: 24px;
+    object-fit: cover;
+    background: #fff;
+    box-shadow: 0 12px 40px rgba(0,0,0,.5);
+    margin-bottom: 22px;
+  }
+  .title { font-size: 22px; font-weight: 700; letter-spacing: 1px; margin-bottom: 6px; }
+  .subtitle { font-size: 12px; color: #8a8a99; margin-bottom: 34px; }
+  .spinner {
+    width: 34px; height: 34px; margin-bottom: 22px;
+    border: 3px solid rgba(255,255,255,.12);
+    border-top-color: #ff5c8a;
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .status { font-size: 13px; color: #cfcfda; text-align: center; max-width: 360px; line-height: 1.6; }
+  .detail {
+    margin-top: 14px; font-size: 11px; color: #7d7d8c;
+    text-align: left; max-width: 360px; max-height: 150px; overflow: auto;
+    white-space: pre-wrap; line-height: 1.6;
+    display: none;
+  }
+  .detail.show { display: block; }
+  .bar { width: 240px; height: 3px; background: rgba(255,255,255,.1); border-radius: 3px; margin-top: 26px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 40%; background: #ff5c8a; border-radius: 3px; animation: slide 1.4s ease-in-out infinite; }
+  @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+</style>
+</head>
+<body>
+  <img class="logo" src="icons/icon.png" alt="logo">
+  <div class="title">Youtube_AI</div>
+  <div class="subtitle">桌面客户端 · 正在为你准备环境</div>
+  <div class="spinner"></div>
+  <div class="status" id="status">正在初始化…</div>
+  <div class="detail" id="detail"></div>
+  <div class="bar"><i></i></div>
+
+<script>
+  const statusEl = document.getElementById('status');
+  const detailEl = document.getElementById('detail');
+  if (window.desktopAPI) {
+    window.desktopAPI.onStatus(({ text, detail }) => {
+      statusEl.textContent = text;
+      if (detail && detail.trim()) {
+        detailEl.textContent = detail;
+        detailEl.classList.add('show');
+      }
+    });
+  }
+</script>
+</body>
+</html>
