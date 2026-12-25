@@ -152,7 +152,11 @@
     }
 
     function emojiSrc(fileName) {
-        return 'emoji/' + encodeURIComponent(String(fileName));
+        const f = String(fileName || '');
+        // 官方表情走 /emoji/**；用户上传的以 emoji_ 开头，落在 /videos/**
+        return f.startsWith('emoji_')
+            ? '/videos/' + encodeURIComponent(f)
+            : 'emoji/' + encodeURIComponent(f);
     }
 
     // ---------- 生日祝福消息 ----------
@@ -277,7 +281,7 @@
         if (withdrawn) {
             bodyHtml = `<div class="bubble withdrawn-tip">${mine ? '你撤回了一条消息' : '对方撤回了一条消息'}</div>`;
         } else if (mtype === 'emoji' && mediaFile) {
-            bodyHtml = `<div class="bubble emoji"><img src="${emojiSrc(mediaFile)}" alt="" loading="lazy"></div>`;
+            bodyHtml = `<div class="bubble emoji" data-emoji-file="${YT.esc(mediaFile)}"><img src="${emojiSrc(mediaFile)}" alt="" loading="lazy"></div>`;
         } else if (mtype === 'image' && mediaFile) {
             bodyHtml = `<div class="bubble media"><img src="${YT.mediaUrl(mediaFile)}" alt="" loading="lazy"></div>`;
         } else if (mtype === 'video' && mediaFile) {
@@ -649,35 +653,89 @@
         }
     }
 
-    // ---------- 表情包 ----------
+    // ---------- 表情包（官方库 + 我上传/收藏的） ----------
+    const ICO_UPLOAD = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>';
+    const ICO_DEL = '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
     let emojiCache = null, emojiLoading = false;
-    async function loadEmojiPanel() {
+    function emojiToolbarHtml() {
+        return `<div class="pm-emoji-toolbar">
+            <span class="pm-emoji-title">表情包</span>
+            <button type="button" class="pm-emoji-upload" id="pm-emoji-upload-btn" title="上传自己的表情（png/jpg/gif/webp，≤2MB）">${ICO_UPLOAD}<span>上传表情</span></button>
+        </div>`;
+    }
+    async function loadEmojiPanel(forceReload) {
         if (emojiLoading) return;
-        if (!emojiCache) {
+        if (forceReload || !emojiCache) {
             emojiLoading = true;
             try {
-                const r = await YT.api.get('/api/private_message/emoji/list');
+                const r = await YT.api.get('/api/private_message/emoji/list', { me: me.userId });
                 emojiCache = Array.isArray(r.data) ? r.data : [];
             } catch (e) {
-                emojiPanel.innerHTML = '<div class="pm-empty-emoji">表情加载失败，点击重试</div>';
+                emojiPanel.innerHTML = emojiToolbarHtml() + '<div class="pm-empty-emoji">表情加载失败，点击重试</div>';
                 emojiLoading = false;
                 return;
             }
             emojiLoading = false;
         }
-        if (!emojiCache.length) {
-            emojiPanel.innerHTML = '<div class="pm-empty-emoji">暂无可用表情</div>';
-            return;
-        }
-        const cells = emojiCache.map(e => ({
-            file: String(YT.pick(e, 'fileName', 'file_name') || ''),
-            name: String(YT.pick(e, 'name') || '')
-        })).filter(it => it.file).map(it => `
-            <button class="pm-emoji" data-emoji="${YT.esc(it.file)}" title="${YT.esc(it.name || it.file)}">
-                <img src="${emojiSrc(it.file)}" alt="${YT.esc(it.name || it.file)}" loading="lazy">
-            </button>
-        `).join('');
-        emojiPanel.innerHTML = `<div class="pm-emoji-cells">${cells}</div>`;
+        const cells = emojiCache.map(e => {
+            const file = String(YT.pick(e, 'fileName', 'file_name') || '');
+            const name = String(YT.pick(e, 'name') || '');
+            const id = String(YT.pick(e, 'emojiId', 'emoji_id') || '');
+            const mine = '1' === String(YT.pick(e, 'mine') ?? '');
+            return { file, name, id, mine };
+        }).filter(it => it.file).map(it => `
+            <div class="pm-emoji-cell">
+                <button type="button" class="pm-emoji" data-emoji="${YT.esc(it.file)}" title="${YT.esc(it.name || it.file)}">
+                    <img src="${emojiSrc(it.file)}" alt="${YT.esc(it.name || it.file)}" loading="lazy">
+                </button>
+                ${it.mine && it.id ? `<button type="button" class="pm-emoji-del" data-del-emoji="${YT.esc(it.id)}" title="从我的表情中删除" aria-label="删除我的表情">${ICO_DEL}</button>` : ''}
+            </div>`).join('');
+        emojiPanel.innerHTML = emojiToolbarHtml() + (cells
+            ? `<div class="pm-emoji-cells">${cells}</div>`
+            : '<div class="pm-empty-emoji">暂无可用表情，点右上角上传</div>');
+    }
+
+    async function uploadMyEmoji(file) {
+        if (!file) return;
+        if (!/\.(png|jpe?g|gif|webp)$/i.test(file.name)) { YT.toast('表情仅支持 png / jpg / gif / webp'); return; }
+        if (file.size > 2 * 1024 * 1024) { YT.toast('表情不能超过 2MB'); return; }
+        const form = new FormData();
+        form.append('file', file);
+        form.append('ownerId', me.userId);
+        form.append('rawName', file.name.replace(/\.[^.]+$/, ''));
+        try {
+            const r = await YT.api.post('/api/private_message/upload/user/emoji', form);
+            if (!r || !r.success) { YT.toast((r && r.message) || '上传失败'); return; }
+            YT.toast('已添加到「我的表情」');
+            await loadEmojiPanel(true);
+        } catch (e) { YT.toast('上传失败：' + (e.message || e)); }
+    }
+
+    async function deleteMyEmoji(emojiId) {
+        if (!emojiId) return;
+        if (!confirm('从「我的表情」中删除这张？已发送的历史消息不受影响。')) return;
+        try {
+            const r = await YT.api.post('/api/private_message/emoji/delete', { emojiId, ownerId: me.userId });
+            if (!r || !r.success) { YT.toast((r && r.message) || '删除失败'); return; }
+            YT.toast('已删除');
+            await loadEmojiPanel(true);
+        } catch (e) { YT.toast('删除失败：' + (e.message || e)); }
+    }
+
+    async function favoriteEmoji(fileName) {
+        if (!fileName) return;
+        try {
+            const r = await YT.api.post('/api/private_message/emoji/add/from/message', {
+                ownerId: me.userId,
+                fileName,
+                rawName: fileName.replace(/\.[^.]+$/, '')
+            });
+            if (!r || !r.success) { YT.toast((r && r.message) || '收藏失败'); return; }
+            YT.toast('已添加到「我的表情」');
+            emojiCache = null;
+            if (!emojiPanel.hidden) loadEmojiPanel(true);
+        } catch (e) { YT.toast('收藏失败：' + (e.message || e)); }
     }
 
     function toggleEmojiPanel(forceHide) {
@@ -1397,10 +1455,30 @@
 
     emojiBtn.addEventListener('click', () => { toggleEmojiPanel(); });
     emojiPanel.addEventListener('click', e => {
-        if (e.target.closest('.pm-empty-emoji')) { loadEmojiPanel(); return; }
+        if (e.target.closest('.pm-empty-emoji')) { loadEmojiPanel(true); return; }
+        if (e.target.closest('#pm-emoji-upload-btn')) { const f = $('#pm-emoji-input'); if (f) f.click(); return; }
+        const delBtn = e.target.closest('[data-del-emoji]');
+        if (delBtn) { e.stopPropagation(); deleteMyEmoji(delBtn.dataset.delEmoji); return; }
         const cell = e.target.closest('[data-emoji]');
         if (cell) doSendEmoji(cell.dataset.emoji);
     });
+    const emojiInput = $('#pm-emoji-input');
+    if (emojiInput) {
+        emojiInput.addEventListener('change', () => {
+            const f = emojiInput.files && emojiInput.files[0];
+            emojiInput.value = '';
+            if (f) uploadMyEmoji(f);
+        });
+    }
+    // 右键聊天里的表情气泡 -> 收藏到「我的表情」
+    if (msgs) {
+        msgs.addEventListener('contextmenu', e => {
+            const bubble = e.target.closest('.bubble.emoji[data-emoji-file]');
+            if (!bubble) return;
+            e.preventDefault();
+            favoriteEmoji(bubble.dataset.emojiFile);
+        });
+    }
 
     document.addEventListener('click', e => {
         if (emojiPanel.hidden) return;

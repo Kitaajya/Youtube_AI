@@ -194,10 +194,9 @@
         <div class="card" onclick="location.href='watch.html?id=${encodeURIComponent(id)}'">
             ${YT.thumb(v)}
             <div class="meta">
-                ${YT.avatarHtml(up, upAv)}
                 <div class="txt">
                     <div class="title">${YT.esc(title)}</div>
-                    <div class="sub">${YT.esc(up)}</div>
+                    <div class="ch-line">${YT.avatarHtml(up, upAv, 'xs')}<span class="ch-name">${YT.esc(up)}</span></div>
                     <div class="sub">${YT.fmtNum(views)} 次观看 · ${YT.timeAgo(time)}</div>
                 </div>
             </div>

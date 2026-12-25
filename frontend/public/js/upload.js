@@ -251,6 +251,21 @@
                 ptxt.textContent = '视频已发布，正在应用隐私设置…';
                 await applyPrivacy(data.videoId);
 
+                // 发布到 YouTube Kids：把刚上传的视频标记为 is_kids=1
+                const kidsBox = document.getElementById('is-kids-only');
+                if (kidsBox && kidsBox.checked) {
+                    ptxt.textContent = '视频已发布，正在移入 YouTube Kids…';
+                    try {
+                        const kr = await YT.api.post('/api/kids/video/set', {
+                            videoId: data.videoId, userId: me.userId
+                        });
+                        if (kr.success) YT.toast('已发布到 YouTube Kids');
+                        else YT.toast('移入 Kids 失败：' + (kr.message || '未知错误'));
+                    } catch (err) {
+                        YT.toast('Kids 设置网络异常：' + (err.message || err));
+                    }
+                }
+
                 fill.style.width = '100%';
                 ptxt.textContent = '发布成功，正在跳转…';
                 show('发布成功！', true);
@@ -288,11 +303,27 @@
             if (r.success && data.videoId) {
                 show('登记成功，视频 ID：' + data.videoId, true);
                 await applyPrivacy(data.videoId);
+                const kidsBox2 = document.getElementById('is-kids-only');
+                if (kidsBox2 && kidsBox2.checked) {
+                    await YT.api.post('/api/kids/video/set', { videoId: data.videoId, userId: me.userId });
+                    YT.toast('已发布到 YouTube Kids');
+                }
                 remember(data.videoId, title, videoPath);
                 setTimeout(() => location.href = 'watch.html?id=' + data.videoId, 900);
             } else {
                 show(data.message || r.message || '登记失败', false);
             }
         };
+    }
+
+    // Kids 视频须公开，勾选时自动取消「仅自己可见」
+    const kidsToggle = $('#is-kids-only'), privateToggle = $('#is-private-only');
+    if (kidsToggle && privateToggle) {
+        kidsToggle.addEventListener('change', () => {
+            if (kidsToggle.checked && privateToggle.checked) {
+                privateToggle.checked = false;
+                YT.toast('发布到 YouTube Kids 需公开，已取消「仅自己可见」');
+            }
+        });
     }
 })();

@@ -690,6 +690,31 @@
         });
     }
 
+    // 作者三点菜单：把已有视频移入 YouTube Kids（Mapper.setKidsOnKnownVideo）
+    const kidsBtn = $('#btn-kids');
+    if (kidsBtn) {
+        kidsBtn.addEventListener('click', async () => {
+            if (kidsBtn.disabled) return;
+            kidsBtn.disabled = true;
+            try {
+                const r = await YT.api.post('/api/kids/video/set', {
+                    videoId: id, userId: currentUserId
+                });
+                if (r.success) {
+                    kidsBtn.textContent = '已设为儿童视频';
+                    YT.toast('已设为儿童视频，该视频将从主站移入 YouTube Kids');
+                    closeMore();
+                } else {
+                    YT.toast(r.message || '设置失败');
+                    kidsBtn.disabled = false;
+                }
+            } catch (e) {
+                YT.toast('请求失败：' + e.message);
+                kidsBtn.disabled = false;
+            }
+        });
+    }
+
     // ---------- 自己视频操作 ----------
     $('#btn-edit').onclick = async () => {
         const t = prompt('输入新的视频标题：', title);

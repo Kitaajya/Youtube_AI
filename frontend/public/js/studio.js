@@ -387,8 +387,15 @@ ${safeJs}
 
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.font = '84px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-        ctx.fillText('🎮', W / 2, 122);
+        (function () {
+            var gp = new Path2D('M21.58 16.09l-1.09-7.66C20.21 6.46 18.52 5 16.53 5H7.47C5.48 5 3.79 6.46 3.51 8.43l-1.09 7.66C2.2 17.63 3.39 19 4.94 19c.68 0 1.32-.27 1.8-.75L9 16h6l2.25 2.25c.48.48 1.13.75 1.8.75 1.56 0 2.75-1.37 2.53-2.91zM11 11H9v2H8v-2H6v-1h2V8h1v2h2v1zm4.5 1c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm2.5 2c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z');
+            ctx.save();
+            ctx.translate(W / 2 - 42, 122 - 42);
+            ctx.scale(3.5, 3.5);
+            ctx.fillStyle = 'rgba(255,255,255,.92)';
+            ctx.fill(gp, 'evenodd');
+            ctx.restore();
+        })();
 
         ctx.font = '700 40px "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif';
         const lines = wrapCoverText(ctx, title, W - 96, 2);

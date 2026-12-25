@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.designer.youtube.common.Result;
 import org.designer.youtube.service.FunctionSpaceService;
 import org.designer.youtube.service.GameFileService;
+import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -166,6 +167,12 @@ public class FunctionSpaceController {
                 .header("X-Content-Type-Options", "nosniff")
                 .header(HttpHeaders.CACHE_CONTROL, "no-store")
                 .body(new FileSystemResource(path));
+    }
+
+    //举报游戏（面向所有登录用户）：写入举报表后由 DeepSeek 异步审核游戏源码，违规则下架，不阻塞前端
+    @PostMapping("/report/game")
+    public Result<Map<String,Object>> reportGame(@RequestParam long gameId) {
+        return functionSpaceService.userReportGame(gameId);
     }
 }
 

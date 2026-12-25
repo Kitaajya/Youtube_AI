@@ -1,10 +1,12 @@
 package org.designer.youtube;
 
+import org.designer.youtube.config.RedisBootstrap;
 import org.mybatis.spring.annotation.MapperScan;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableAsync;
 
 /**
  *
@@ -27,10 +29,13 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 //@MapperScan 扫描 mapper 包下的 MyBatis 接口
 @MapperScan("org.designer.youtube.mapper")
 @SpringBootApplication
+@EnableAsync
 public class YoutubeApplication {
     private static Logger log = LoggerFactory.getLogger(YoutubeApplication.class);
     public static void main(String[] args) {
         log.info("调试代码");
+        // 打开网站/启动后端时自动确保 E 盘本地 Redis 已运行（幂等、无黑框）
+        RedisBootstrap.ensureRunning();
         SpringApplication.run(YoutubeApplication.class, args);
     }
 }

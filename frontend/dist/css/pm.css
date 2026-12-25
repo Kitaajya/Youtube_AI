@@ -351,13 +351,29 @@
 
 /* 表情选择面板 */
 .pm-emoji-panel {
-    max-height: 220px;
+    max-height: 270px;
     overflow-y: auto;
-    padding: 10px 16px;
+    padding: 8px 16px 12px;
     border-top: 1px solid var(--divider);
     background: var(--surface);
 }
-.pm-emoji-cells { display: flex; flex-wrap: wrap; gap: 6px; }
+.pm-emoji-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 2px 0 10px;
+    border-bottom: 1px solid var(--divider);
+    margin-bottom: 10px;
+}
+.pm-emoji-title { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.pm-emoji-upload {
+    display: inline-flex; align-items: center; gap: 5px;
+    height: 28px; padding: 0 10px;
+    border: 1px solid var(--border); border-radius: 8px;
+    background: var(--surface-2); color: var(--text-primary);
+    font-size: 12px; cursor: pointer;
+}
+.pm-emoji-upload:hover { background: var(--surface-3); border-color: var(--text-tertiary); }
+.pm-emoji-cells { display: flex; flex-wrap: wrap; gap: 8px; }
+.pm-emoji-cell { position: relative; }
 .pm-emoji {
     width: 72px;
     height: 72px;
@@ -369,6 +385,17 @@
 }
 .pm-emoji:hover { background: var(--surface-2); border-color: var(--border); }
 .pm-emoji img { width: 100%; height: 100%; object-fit: contain; }
+.pm-emoji-del {
+    position: absolute; top: -4px; right: -4px;
+    width: 18px; height: 18px; padding: 0;
+    border: 1px solid var(--border); border-radius: 50%;
+    background: var(--surface); color: var(--text-secondary);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; opacity: 0; transition: opacity .12s;
+}
+.pm-emoji-cell:hover .pm-emoji-del,
+.pm-emoji-del:focus-visible { opacity: 1; }
+.pm-emoji-del:hover { color: var(--danger); border-color: var(--danger); }
 .pm-empty-emoji { font-size: 13px; color: var(--text-secondary); text-align: center; padding: 12px; cursor: pointer; }
 
 /* 输入区工具按钮（微信样式见下方“输入区”段） */
@@ -661,6 +688,16 @@
 .pm-msgs.group-mode .pm-group-msg-body .pm-msg.withdrawn .bubble::before,
 .pm-msgs.group-mode .pm-group-msg-body .pm-msg.withdrawn .bubble::after {
     display: none;
+}
+/* 表情大图：群聊里也去掉绿色气泡底色与内边距（不透明表情图两侧会露出绿色竖条） */
+.pm-msgs.group-mode .pm-group-msg-body .bubble.emoji,
+.pm-msgs.group-mode .pm-group-msg-wrap.me .pm-group-msg-body .bubble.emoji,
+[data-theme="dark"] .pm-msgs.group-mode .pm-group-msg-wrap.me .pm-group-msg-body .bubble.emoji {
+    padding: 0;
+    background: none;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
 }
 /* 自己发的图片/视频：微信样式不加绿色底 */
 .pm-msgs.group-mode .pm-group-msg-wrap.me .bubble.media {

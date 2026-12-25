@@ -57,19 +57,22 @@
     .yt-main#welcome { padding: 0 12px !important; }
     .welcome-bar { flex-wrap: wrap; gap: 8px; padding: 10px 0; }
 
-    /* ---------- 首页：两列视频卡片（B 站移动版风格） ---------- */
+    /* ---------- 首页：单列竖排视频卡片，与桌面一致 ---------- */
     .chips { padding: 8px 12px; gap: 8px; overflow-x: auto; scrollbar-width: none; }
     .chips::-webkit-scrollbar { display: none; }
     .chips .chip-lbl { display: none; }
     .grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 14px 8px;
-        padding: 12px 12px 24px;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+        padding: 10px 12px 24px;
     }
-    .grid .card .thumb { border-radius: 8px; }
-    .grid .card .meta { gap: 8px; margin-top: 8px; }
-    .grid .card .meta .avatar { width: 28px; height: 28px; font-size: 12px; }
-    .grid .card .title { font-size: 13px; line-height: 1.35; }
+    .grid .card { gap: 10px; max-width: none; }
+    .grid .card .thumb { flex: 0 0 42%; width: 42%; border-radius: 8px; }
+    .grid .card:hover .thumb { border-radius: 8px; }
+    .grid .card .meta { margin-top: 0; }
+    .grid .card .title { font-size: 14px; line-height: 1.35; -webkit-line-clamp: 3; }
+    .grid .card .ch-line { margin-top: 6px; font-size: 11px; }
+    .grid .card .ch-line .avatar { width: 18px; height: 18px; font-size: 9px; }
     .grid .card .sub { font-size: 11px; margin-top: 2px; }
 
     /* 播放页侧栏在移动端已由 1100px 断点堆叠，这里收紧间距 */

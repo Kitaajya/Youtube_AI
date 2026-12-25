@@ -369,7 +369,7 @@ class Program {
         let html = `<div class="algo-ov-grid">
             <div class="algo-ov-card creator${creator ? ' ok' : ''}">
                 <div class="algo-ov-label">游戏创作者身份</div>
-                <div class="algo-ov-value">${creator ? '🎮 已成为游戏创作者' : '尚未获得'}</div>
+                <div class="algo-ov-value">${creator ? '<i class="gamepad-icon"></i> 已成为游戏创作者' : '尚未获得'}</div>
                 <div class="algo-ov-hint">${creator ? '可在游戏工坊发布游戏、在功能空间上架作品' : '模拟考试达到 4 分即可获得该身份'}</div>
             </div>
             <div class="algo-ov-card">
@@ -931,7 +931,7 @@ class Program {
         } else if (d.status === 'AC') {
             if (Number(d.mode) === 2) {
                 html += `<div class="algo-ok-note">${d.scored_now ? `本题首次通过，+${Number(d.question_score) || 0} 分！` : '本题此前已得分，本次不重复加分。'}当前考试总分 <b>${Number(d.exam_score) || 0} / 11</b>。</div>`;
-                if (d.is_creator) html += `<div class="algo-creator-note">🎮 你已获得「游戏创作者」身份，现在可以前往游戏工坊发布游戏、在功能空间上架作品。</div>`;
+                if (d.is_creator) html += `<div class="algo-creator-note"><i class="gamepad-icon"></i> 你已获得「游戏创作者」身份，现在可以前往游戏工坊发布游戏、在功能空间上架作品。</div>`;
             } else {
                 html += `<div class="algo-ok-note">恭喜，全部 ${Number(d.total) || 0} 组测试用例通过！</div>`;
             }
@@ -959,7 +959,7 @@ class Program {
                 <div class="algo-er-score"><b>${Number(r.score) || 0}</b><span>/ 11 分</span></div>
                 <div class="algo-er-desc">${passed ? '你已获得「游戏创作者」身份，可前往游戏工坊发布在线游戏、在功能空间上架作品。' : '达到 4 分即可获得「游戏创作者」身份（答对两道简单题即可），再接再厉！'}</div>
                 <div class="algo-er-actions">
-                    ${passed ? '<a class="btn sm primary" href="studio.html">🎮 去游戏工坊</a>' : ''}
+                    ${passed ? '<a class="btn sm primary" href="studio.html"><i class="gamepad-icon"></i> 去游戏工坊</a>' : ''}
                     <button type="button" class="btn sm" id="algo-er-close">关闭</button>
                 </div>
             </div>`;

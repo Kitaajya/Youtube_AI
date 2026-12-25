@@ -3,7 +3,7 @@
 ' Steps: check backend -> start backend hidden if needed -> open Edge --app window.
 Option Explicit
 
-Dim fso, sh, baseDir, rootDir, edge, url, userData, logFile, jar, runBat
+Dim fso, sh, baseDir, rootDir, edge, url, userData, logFile, jar, runBat, redisScript
 Set fso = CreateObject("Scripting.FileSystemObject")
 Set sh = CreateObject("WScript.Shell")
 
@@ -14,6 +14,13 @@ userData = fso.BuildPath(baseDir, "_browserdata")
 logFile = fso.BuildPath(baseDir, "launch.log")
 jar = fso.BuildPath(rootDir, "backend\target\Youtube-0.0.1-SNAPSHOT.jar")
 runBat = fso.BuildPath(baseDir, "run-backend.bat")
+redisScript = fso.BuildPath(baseDir, "start-redis.ps1")
+
+' --- 0. 先确保 E 盘本地 Redis 已运行（幂等、无黑框） ---
+If fso.FileExists(redisScript) Then
+    LogLine "Ensuring Redis is running"
+    sh.Run """powershell.exe"" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File """ & redisScript & """", 0, True
+End If
 
 ' --- 1. locate Microsoft Edge ---
 edge = ""

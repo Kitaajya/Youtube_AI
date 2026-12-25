@@ -34,6 +34,12 @@ echo ROOT=%ROOT% >> "%LOG%"
 echo JAR=%JAR% >> "%LOG%"
 echo EDGE=%EDGE% >> "%LOG%"
 
+REM ---------- 0. 先确保 E 盘本地 Redis 已运行（幂等、无黑框） ----------
+if exist "%APPDIR%start-redis.ps1" (
+  echo Ensuring Redis is running >> "%LOG%"
+  powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "%APPDIR%start-redis.ps1"
+)
+
 REM 端口检测子程序用 powershell
 set "READY=0"
 

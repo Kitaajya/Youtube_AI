@@ -28,6 +28,7 @@ public class FunctionSpaceService {
     private final int VERSION_MAX_SIZE = 30;
     private final FunctionSpaceMapper functionSpaceMapper;
     private final GameFileService gameFileService;
+    private final GameAuditService gameAuditService;
     /**
      * <h1>游戏中心区(GameCenter)</h1>
      * @功能: 主要实现添加游戏、下架游戏（软下架）、修改游戏名、添加与编辑游戏介绍、决定是否上架、查看评分等功能。
@@ -281,5 +282,34 @@ public class FunctionSpaceService {
         if (v instanceof Boolean b) return b;
         if (v instanceof Number n) return n.intValue() == 1;
         return v != null && ("1".equals(String.valueOf(v).trim()) || "true".equalsIgnoreCase(String.valueOf(v).trim()));
+    }
+    /**
+     * @说明: 举报功能，本模块将实现用户自发举报功能与DeepSeek应激查询功能。用户觉得某个游戏触发黄赌毒等相关内容时，可以点击旁边的举报键，
+     * DeepSeek会应激遍历此游戏的代码，如果确实违规了，就执行
+     * <pre>{@code
+     *    UPDATE game_center
+     *       SET is_public=0 WHERE game_id=#{gameId}
+     * }</pre>
+     * 举报表：
+     * <pre>{@code
+     * create table report_game(
+     *     game_id bigint not null comment '游戏ID（对应 game_center.game_id）' primary key,
+     *     create_time DATETIME DEFAULT CURRENT_TIMESTAMP
+     * );
+     * }</pre>
+     * 使之退回，责令创作者规范
+     * @接口: 用户举报，DeepSeek巡查，DeepSeek判断是否该下架。以上接口我将按照此顺序写代码
+     * @since 2026/12/21/17:36
+     * @author Conan Doyle
+     * @注意: 不存在所谓的<code>game_id</code>不在game_center表里，因为一切都是前端操作，前端不会给你一个不存在的游戏id。不存在的东西怎么可能会出现在前端页面上呢？
+     * **/
+    //用户举报游戏：写入举报表后立即把审核任务丢到线程池，不阻塞用户
+    @Transactional
+    public Result<Map<String,Object>>userReportGame(long gameId){
+        if(functionSpaceMapper.userReportGame(gameId)==1){
+            gameAuditService.auditAsync(gameId);
+            return Result.success("举报成功，已提交内容审核！",Map.of("gameId",gameId));
+        }
+        return Result.fail("举报失败或该游戏已被举报！");
     }
 }

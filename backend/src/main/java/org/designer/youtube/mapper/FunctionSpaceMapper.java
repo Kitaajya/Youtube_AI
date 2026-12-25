@@ -111,4 +111,53 @@ public interface FunctionSpaceMapper {
     UPDATE game_center SET upload_count = upload_count + 1 WHERE game_id = #{gameId} AND is_public = 1
     """)
     int downloadGame(@Param("gameId") long gameId);
+
+    /**
+     * @说明: 举报功能，本模块将实现用户自发举报功能与DeepSeek应激查询功能。用户觉得某个游戏触发黄赌毒等相关内容时，可以点击旁边的举报键，
+     * DeepSeek会应激遍历此游戏的代码，如果确实违规了，就执行
+     * <pre>{@code
+     *    UPDATE game_center
+     *       SET is_public=0 WHERE game_id=#{gameId}
+     * }</pre>
+     * 举报表：
+     * <pre>{@code
+     * create table report_game(
+     *     game_id bigint not null comment '游戏ID（对应 game_center.game_id）' primary key,
+     *     create_time DATETIME DEFAULT CURRENT_TIMESTAMP
+     * );
+     * }</pre>
+     * game_center表如下：
+     <pre>{@code
+          * CREATE TABLE IF NOT EXISTS game_center
+          * (
+          *     game_id           BIGINT PRIMARY KEY AUTO_INCREMENT,
+          *     game_name         VARCHAR(50),
+          *     is_public         tinyint,                            -- 是否上架，如果is_public==0,就是未上架，反之等于1就是上架
+          *     game_introduction TEXT,                               -- 游戏介绍
+          *     create_time       DATETIME DEFAULT CURRENT_TIMESTAMP, -- 上架日期
+          *     score INT                                             -- 评分，一共五颗星，一颗星一分，score范围∈[0,5]
+          * );
+          *
+          * ALTER TABLE game_center ADD COLUMN upload_count BIGINT DEFAULT 0;
+          *
+          * }</pre>
+     * 使之退回，责令创作者规范
+     * @接口: 用户举报，DeepSeek巡查，DeepSeek判断是否该下架。以上接口我将按照此顺序写代码
+     * @since 2026/12/21/17:36
+     * @author Conan Doyle
+     * **/
+    //用户举报游戏
+    @Insert("INSERT IGNORE INTO report_game(game_id) VALUES (#{gameId})")
+    int userReportGame(@Param("gameId") long gameId);
+    /**
+     * 写审核留痕：DeepSeek 按 game_id 查 game_center.game_file_path，读取该 HTML 源码并分段审核，
+     * 判定违规则把 is_public 置 0；无论结论如何都把结果写入 game_audit_record 便于追溯。
+     * 具体实现见 GameAuditService。
+     */
+    @Insert("""
+        INSERT INTO game_audit_record(game_id, violation, reason, chunk_count)
+        VALUES (#{gameId}, #{violation}, #{reason}, #{chunkCount})
+        """)
+    int insertAuditRecord(@Param("gameId") long gameId, @Param("violation") int violation,
+                          @Param("reason") String reason, @Param("chunkCount") int chunkCount);
 }

@@ -416,3 +416,14 @@ body.st-resizing iframe { pointer-events: none; }
     .st-pub-field--ver { flex: 0 0 96px; }
     .st-btn.publish { padding: 0 10px; }
 }
+
+/* 游戏手柄图标：矢量绘制，替代 🎮 emoji，颜色跟随 currentColor */
+.gamepad-icon {
+    display: inline-block;
+    width: 1.15em; height: 1.15em;
+    vertical-align: -0.2em;
+    flex: 0 0 auto;
+    background-color: currentColor;
+    -webkit-mask: url("../icons/gamepad.svg") no-repeat center / contain;
+    mask: url("../icons/gamepad.svg") no-repeat center / contain;
+}

@@ -508,7 +508,7 @@ const YT = (() => {
         live: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.2" fill="currentColor" stroke="none"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 16.2a6 6 0 0 0 0-8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 19.1a10 10 0 0 0 0-14.2"/></svg>',
         gaming: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 9h10a4 4 0 0 1 4 3.6l.5 4.2a2.2 2.2 0 0 1-3.9 1.6L15.9 16H8.1l-1.7 2.4a2.2 2.2 0 0 1-3.9-1.6L3 12.6A4 4 0 0 1 7 9z"/><path d="M7.5 12.5v2.5M6.25 13.75h2.5"/><circle cx="16" cy="13" r=".6" fill="currentColor"/><circle cx="18" cy="15" r=".6" fill="currentColor"/></svg>',
         chev: '<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M7.4 9.6 12 14.2l4.6-4.6L18 11l-6 6-6-6z"/></svg>',
-        kids: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M10.5 9.3v5.4l4.5-2.7z" fill="currentColor" stroke="none"/></svg>',
+        kids: '<img class="sb-ico-img" src="icons/youtube-kids.png" width="24" height="24" alt="" aria-hidden="true">',
         flag: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h12.5l-2.6 4 2.6 4H5"/></svg>',
         // 移动端底部 Tab 专用
         dyn: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>',
@@ -808,7 +808,7 @@ const YT = (() => {
             + '<div class="sb-sec"><div class="sb-h">YouTube 的更多产品</div>'
             + item(IC.subs, 'YouTube Premium', { toast: 'YouTube Premium 暂未开放' })
             + item(IC.music, 'YouTube Music', { toast: 'YouTube Music 暂未开放' })
-            + item(IC.kids, 'YouTube Kids', { toast: 'YouTube Kids 暂未开放' })
+            + item(IC.kids, 'YouTube Kids', { href: 'kids.html' })
             + '</div>'
             + '<div class="sb-sec">'
             + item(IC.flag, '举报历史', { href: 'reports.html', active: isReports })
@@ -871,7 +871,7 @@ const YT = (() => {
             const link = document.createElement('link');
             link.id = 'yt-mobile-css';
             link.rel = 'stylesheet';
-            link.href = 'css/mobile.css?v=2';
+            link.href = 'css/mobile.css?v=3';
             document.head.appendChild(link);
         }
         // iPhone 留海 / 底部黑条：让 env(safe-area-inset-*) 生效
@@ -1010,9 +1010,9 @@ const YT = (() => {
                     <input id="yt-search-input" placeholder="搜索" value="${esc(q)}" autocomplete="off">
                     <button type="submit" title="搜索">${IC.search}</button>
                 </form>
+                <button class="icon-btn" id="yt-mic" type="button" title="语音搜索">${IC.mic}</button>
                 <div class="search-suggest" id="yt-search-suggest" style="display:none;"></div>
             </div>
-            <button class="icon-btn" id="yt-mic" type="button" title="语音搜索">${IC.mic}</button>
             <div class="hd-right">
                 ${typeof YT_THEME !== 'undefined' ? YT_THEME.toggleHtml() : ''}
                 ${u ? `

@@ -1,0 +1,117 @@
+/* ===== YouTube Kids 儿童模式 ===== */
+.kids-banner {
+    display: flex; align-items: center; gap: 16px;
+    padding: 16px 32px;
+    background: linear-gradient(100deg, #ff3b30 0%, #ff6a3d 55%, #ffb02e 100%);
+    color: #fff;
+}
+.kids-banner-logo { flex-shrink: 0; border-radius: 12px; background: #fff; padding: 4px; }
+.kids-banner-txt { flex: 1; min-width: 0; }
+.kids-banner-txt h1 { margin: 0; font-size: 22px; font-weight: 800; letter-spacing: .2px; }
+.kids-banner-txt p { margin: 3px 0 0; font-size: 13px; opacity: .92; }
+.kids-banner-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.kids-banner .btn { color: #fff; border: 1px solid rgba(255,255,255,.55); background: rgba(0,0,0,.14); gap: 6px; }
+.kids-banner .btn:hover { background: rgba(0,0,0,.26); }
+.kids-timer { font-size: 13px; background: rgba(0,0,0,.2); padding: 6px 12px; border-radius: 999px; white-space: nowrap; }
+.kids-timer b { font-variant-numeric: tabular-nums; }
+
+/* 解锁遮罩 */
+.kids-gate {
+    position: fixed; inset: 0; z-index: 400;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+    background: linear-gradient(135deg, rgba(20, 20, 30, .88), rgba(60, 20, 20, .82));
+    backdrop-filter: blur(6px);
+}
+.kids-gate[hidden] { display: none; }
+.kids-gate-card {
+    width: 100%; max-width: 380px; text-align: center;
+    padding: 32px 28px 24px;
+    background: var(--surface); color: var(--text-primary);
+    border: 1px solid var(--border); border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .35);
+}
+.kids-gate-card img { display: block; margin: 0 auto 14px; }
+.kids-gate-card h2 { margin: 0 0 6px; font-size: 21px; font-weight: 700; }
+.kids-gate-card > p { margin: 0 0 18px; font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
+.kids-gate-card input {
+    width: 100%; height: 42px; padding: 0 14px; margin-bottom: 10px;
+    border: 1px solid var(--input-border); border-radius: 10px;
+    background: var(--input-bg); color: var(--text-primary);
+    font-size: 15px; text-align: center; letter-spacing: 2px;
+    outline: none;
+}
+.kids-gate-card input:focus { border-color: var(--danger); box-shadow: 0 0 0 3px rgba(255,0,0,.12); }
+#gate-confirm-wrap[hidden] { display: none; }
+.kids-gate-card .btn { width: 100%; height: 44px; justify-content: center; margin-top: 6px; font-size: 15px; }
+.kids-gate-err { color: var(--danger); font-size: 13px; min-height: 18px; margin: 10px 0 0 !important; }
+.kids-gate-tip { font-size: 12px !important; color: var(--text-tertiary) !important; margin: 4px 0 0 !important; }
+
+/* 视频区 */
+.kids-wrap { padding: 0 32px 40px; }
+.kids-wrap[hidden] { display: none; }
+.kids-toolbar { display: flex; align-items: center; gap: 16px; margin: 18px 0 16px; }
+.kids-search {
+    display: flex; align-items: center; gap: 8px; flex: 1; max-width: 360px;
+    height: 40px; padding: 0 14px;
+    border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2);
+    color: var(--text-secondary);
+}
+.kids-search input { flex: 1; min-width: 0; border: none; outline: none; background: none; color: var(--text-primary); font-size: 14px; }
+.kids-count { font-size: 13px; color: var(--text-secondary); }
+.kids-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 20px 16px;
+}
+.kids-card {
+    position: relative; cursor: pointer; border-radius: 12px;
+    background: var(--surface); border: 1px solid var(--divider);
+    overflow: hidden; transition: transform .15s, box-shadow .15s;
+}
+.kids-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-menu); }
+.kids-card .thumb { border-radius: 0; }
+.kids-card-body { padding: 10px 12px 12px; }
+.kids-card-title { font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--text-primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.kids-card-sub { font-size: 12px; color: var(--text-secondary); margin-top: 6px; display: flex; align-items: center; gap: 6px; }
+.kids-card-del {
+    position: absolute; top: 8px; right: 8px; z-index: 2;
+    width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
+    border: none; border-radius: 50%; background: rgba(0,0,0,.62); color: #fff; cursor: pointer;
+    opacity: 0; transition: opacity .15s;
+}
+.kids-card:hover .kids-card-del { opacity: 1; }
+.kids-card-del:hover { background: var(--danger); }
+
+/* 家长设置弹窗 */
+.kids-modal {
+    position: fixed; inset: 0; z-index: 420;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+    background: rgba(0, 0, 0, .55);
+}
+.kids-modal[hidden] { display: none; }
+.kids-modal-card {
+    width: 100%; max-width: 400px; padding: 20px 22px;
+    background: var(--surface); color: var(--text-primary);
+    border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-menu);
+}
+.kids-modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+.kids-modal-head h3 { margin: 0; font-size: 17px; }
+.kids-modal-close { border: none; background: none; color: var(--text-secondary); cursor: pointer; padding: 4px; }
+.kids-set-row { margin-bottom: 16px; }
+.kids-set-row label { display: block; font-size: 13px; color: var(--text-secondary); margin-bottom: 7px; }
+.kids-set-row select, .kids-set-row input {
+    width: 100%; height: 40px; padding: 0 12px; border-radius: 8px;
+    border: 1px solid var(--input-border); background: var(--input-bg); color: var(--text-primary); font-size: 14px;
+}
+.kids-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+
+@media (max-width: 760px) {
+    .kids-banner { padding: 12px 14px; gap: 10px; flex-wrap: wrap; }
+    .kids-banner-logo { width: 40px; height: 40px; }
+    .kids-banner-txt h1 { font-size: 18px; }
+    .kids-banner-txt p { display: none; }
+    .kids-wrap { padding: 0 14px 30px; }
+    .kids-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; }
+    .kids-card-title { font-size: 13px; }
+    .kids-card-del { opacity: 1; }
+}

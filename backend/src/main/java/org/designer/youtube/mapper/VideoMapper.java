@@ -5,8 +5,12 @@ import org.apache.ibatis.annotations.*;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
-//***********************************************************视频模块***********************************************************
+
+
+
 /**
+ *
+ * <h1>视频模块</h1>
  * -- 视频（供 <code>VideoMapper</code>使用）
  * <pre>{@code
  *
@@ -102,6 +106,7 @@ public interface VideoMapper {
     @Select("""
     <script>
     SELECT * FROM video WHERE title=#{title}
+      AND is_kids = 0
       AND (is_public = 1 OR user_id = #{viewerId})
     </script>
     """)
@@ -117,6 +122,7 @@ public interface VideoMapper {
             FROM video v
             LEFT JOIN user_information u ON v.user_id = u.user_id
             <where>
+                AND v.is_kids = 0
                 AND (v.is_public = 1 OR v.user_id = #{viewerId})
                 <if test="viewerId != null and viewerId != ''">
                     AND NOT EXISTS (
@@ -139,6 +145,7 @@ public interface VideoMapper {
             FROM video v
             LEFT JOIN user_information u ON v.user_id = u.user_id
             <where>
+                AND v.is_kids = 0
                 AND (v.is_public = 1 OR v.user_id = #{userId})
                 AND NOT EXISTS (
                     SELECT 1 FROM watch_history h
@@ -162,7 +169,8 @@ public interface VideoMapper {
     @Select("""
     <script>
     SELECT * FROM video
-    WHERE (is_public = 1 OR user_id = #{viewerId})
+    WHERE is_kids = 0
+      AND (is_public = 1 OR user_id = #{viewerId})
     </script>
     """)
     List<Map<String,Object>> selectAllVideo(@Param("viewerId") String viewerId);
@@ -223,6 +231,7 @@ public interface VideoMapper {
     FROM video v
     LEFT JOIN user_information u ON v.user_id = u.user_id
     WHERE v.title LIKE CONCAT('%', #{keyword}, '%')
+      AND v.is_kids = 0
       AND (v.is_public = 1 OR v.user_id = #{viewerId})
     ORDER BY v.create_time DESC
     </script>
@@ -707,6 +716,7 @@ public interface VideoMapper {
     FROM video v
     LEFT JOIN user_information u ON v.user_id = u.user_id
     WHERE v.is_short = 1
+      AND v.is_kids = 0
       AND (v.is_public = 1 OR v.user_id = #{viewerId})
     ORDER BY (v.view_count * 0.3 +
               (SELECT COUNT(*) FROM video_like vl WHERE vl.video_id = v.id) * 0.7) DESC,

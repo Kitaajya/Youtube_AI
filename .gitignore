@@ -38,3 +38,7 @@ frontend/dist/
 frontend/.env.local
 frontend/.env.*.local
 npm-debug.log*
+
+### 运行时产物 ###
+desktop/edge-app/backend.log.*.gz
+backend/src/main/java/user_emoji/
