@@ -797,6 +797,10 @@ public interface VideoMapper {
     DELETE FROM video where id=#{prohibitedVideoId}
     """)
     int deleteProhibitedVideo(@Param("prohibitedVideoId") long prohibitedVideoId);
+
+    /** 内容审核违规：软下架视频（仅自己可见），作者仍可查看与申诉 */
+    @Update("UPDATE video SET is_public=0 WHERE id=#{videoId}")
+    int takeDownVideo(@Param("videoId") long videoId);
     /**
      * 上传前校验：查一段文本（标题）是否包含违禁词
      * 返回命中的违禁词列表，为空则表示安全
@@ -1226,5 +1230,20 @@ public interface VideoMapper {
     /** 查询某个视频收到的油币数（展示 Youtuber 的获币数量） */
     @Select("SELECT boost FROM video WHERE id=#{videoId}")
     Integer selectVideoBoost(@Param("videoId") long videoId);
+
+    /** 按视频 ID 取视频文件路径（内部审核/转文字用，不区分公开与私密） */
+    @Select("SELECT video_path FROM video WHERE id=#{id}")
+    String selectVideoPathForWords(@Param("id") long id);
+
+    /** 读取已提取的视频文字稿（video_word.id 与 video.id 一一对应） */
+    @Select("SELECT word FROM video_word WHERE id=#{id}")
+    String selectVideoWord(@Param("id") long id);
+
+    /** 写入/更新视频文字稿：转写结果按 video.id 覆盖保存，避免重复转写 */
+    @Insert("""
+    INSERT INTO video_word(id, word) VALUES(#{id}, #{word})
+    ON DUPLICATE KEY UPDATE word = VALUES(word)
+    """)
+    int upsertVideoWord(@Param("id") long id, @Param("word") String word);
 
 }

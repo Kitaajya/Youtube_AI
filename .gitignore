@@ -42,3 +42,5 @@ npm-debug.log*
 ### 运行时产物 ###
 desktop/edge-app/backend.log.*.gz
 backend/src/main/java/user_emoji/
+.cache/
+backend/logs/

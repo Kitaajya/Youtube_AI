@@ -1496,3 +1496,86 @@ window.addEventListener('DOMContentLoaded', () => {
 // -------------------------------------------
 //2026/10/20/20:00->localtime 20:53解决了评论点赞后再次刷新页面导致赞样式变成空心的bug
 //2026/10/23/7:25->添加了AI总结视频评论区功能
+
+// =========================================================
+// 视频提取文字 + DeepSeek 审核（流式读取 /api/video/words）
+// =========================================================
+window.addEventListener('DOMContentLoaded', () => {
+    const btn = document.getElementById('btn-video-words');
+    const panel = document.getElementById('words-panel');
+    const statusEl = document.getElementById('words-status');
+    const textEl = document.getElementById('words-text');
+    const auditWrap = document.getElementById('words-audit-wrap');
+    const auditEl = document.getElementById('words-audit');
+    const copyBtn = document.getElementById('btn-words-copy');
+    if (!btn || !panel) return;
+
+    const MARK_HEAD = '【视频转写文字】';
+    const MARK_AUDIT = '【DeepSeek 审核】';
+    let lastPlain = '';
+
+    copyBtn.onclick = async () => {
+        if (!lastPlain) return YT.toast('暂无可复制的内容');
+        try {
+            await navigator.clipboard.writeText(lastPlain);
+            YT.toast('已复制到剪贴板');
+        } catch (e) {
+            YT.toast('复制失败，请手动选中复制');
+        }
+    };
+
+    btn.onclick = async () => {
+        const vid = new URLSearchParams(location.search).get('id');
+        if (!vid) return YT.toast('缺少视频 ID');
+
+        panel.hidden = false;
+        btn.disabled = true;
+        btn.innerHTML = '&#128221; 提取中…';
+        statusEl.textContent = '正在提取文字并审核，首次处理长视频可能需要几分钟…';
+        textEl.textContent = '正在提取文字…';
+        auditEl.textContent = '';
+        auditWrap.hidden = true;
+
+        let buf = '';
+        let finished = false;
+        const renderStream = () => {
+            const idx = buf.indexOf(MARK_AUDIT);
+            const words = (idx >= 0 ? buf.slice(0, idx) : buf)
+                .replace(MARK_HEAD, '').replace(/^\s+|\s+$/g, '');
+            const audit = idx >= 0 ? buf.slice(idx + MARK_AUDIT.length).replace(/^\s+/, '') : '';
+            textEl.textContent = words || (finished ? '（未识别出语音文字）' : '正在提取文字…');
+            if (idx >= 0) {
+                auditWrap.hidden = false;
+                auditEl.textContent = audit;
+            }
+            lastPlain = words && audit
+                ? words + '\n\n' + MARK_AUDIT + '\n' + audit
+                : (words || audit);
+        };
+
+        try {
+            const response = await fetch(`/api/video/words?videoId=${encodeURIComponent(vid)}`, {
+                headers: { 'Accept': 'text/event-stream' }
+            });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                buf += decoder.decode(value, { stream: true });
+                renderStream();
+            }
+            buf += decoder.decode();
+            finished = true;
+            renderStream();
+            statusEl.textContent = '已完成';
+        } catch (error) {
+            statusEl.textContent = '失败';
+            textEl.textContent = '提取失败：' + error.message + '（详情见后端 backend/logs/asr.log）';
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '&#128221; 重新提取 / 审核';
+        }
+    };
+});

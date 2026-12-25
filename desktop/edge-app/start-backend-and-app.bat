@@ -50,6 +50,31 @@ if "%PR%"=="OK" (
   echo Backend already running >> "%LOG%"
 )
 
+REM ---------- 1.5 源码比 jar 新则自动重新打包（仅后端未运行时） ----------
+if "%READY%"=="0" (
+  set "MAVEN_USER_HOME=%ROOT%\.cache\maven"
+  set "TMP=%ROOT%\.cache\tmp"
+  set "TEMP=%ROOT%\.cache\tmp"
+  if not exist "%ROOT%\.cache\tmp" mkdir "%ROOT%\.cache\tmp"
+  echo Checking source freshness >> "%LOG%"
+  for /f %%s in ('powershell -NoProfile -Command "$j=Get-Item '%JAR%' -EA SilentlyContinue; $x=@(Get-ChildItem '%ROOT%\backend\src' -Recurse -File -EA SilentlyContinue); $x+=@(Get-Item '%ROOT%\backend\pom.xml' -EA SilentlyContinue); $n=$x[0]; foreach($f in $x){if($f.LastWriteTime -gt $n.LastWriteTime){$n=$f}}; if(-not $j -or ($n -and $n.LastWriteTime -gt $j.LastWriteTime)){'NEED_BUILD'}else{'UP_TO_DATE'}"') do set "BUILD=%%s"
+  if "!BUILD!"=="NEED_BUILD" (
+    echo Source newer than jar, packaging backend... >> "%LOG%"
+    echo 检测到后端源码有更新，正在重新打包，请稍候…
+    pushd "%ROOT%\backend"
+    call mvnw.cmd -q -DskipTests package >> "%LOG%" 2>&1
+    set "PKGERR=!ERRORLEVEL!"
+    popd
+    if not "!PKGERR!"=="0" (
+      echo ERROR maven package failed: !PKGERR! >> "%LOG%"
+      echo 后端重新打包失败，详情见 %LOG%
+      pause
+      exit /b 1
+    )
+    echo Package done >> "%LOG%"
+  )
+)
+
 REM ---------- 2. 未运行则启动后端 ----------
 if "%READY%"=="0" (
   if not exist "%JAR%" (

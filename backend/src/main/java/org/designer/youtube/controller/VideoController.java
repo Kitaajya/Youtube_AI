@@ -557,4 +557,10 @@ public class VideoController {
     public Result<Map<String,Object>> setVideoPrivate(@RequestParam long videoId,@RequestParam String userId){
         return vs.setVideoPrivate(videoId, userId);
     }
+
+    /** 视频转文字 + DeepSeek 审核（流式：先输出转写文字，再输出审核结论） */
+    @GetMapping("/words")
+    public Flux<String> videosGetWords(@RequestParam long videoId){
+        return vs.videosGetWords(videoId);
+    }
 }

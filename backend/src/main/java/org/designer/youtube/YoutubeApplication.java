@@ -1,6 +1,7 @@
 package org.designer.youtube;
 
 import org.designer.youtube.config.RedisBootstrap;
+import org.designer.youtube.service.VideoService;
 import org.mybatis.spring.annotation.MapperScan;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

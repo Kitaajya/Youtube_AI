@@ -47,8 +47,7 @@ public class DeepSeekCustomerServiceController {
 
     @PostMapping("/history/write")
     public Result<Map<String,Object>> writeHistory(@RequestParam String msgId,
-            @RequestParam String userId,
-                                                   @RequestParam String sessionId, @RequestParam String role, @RequestParam String contents) {
+            @RequestParam String userId, @RequestParam String sessionId, @RequestParam String role, @RequestParam String contents) {
         return deepSeekCustomerServiceService.writeHistoryInCustomerServiceTable(msgId,userId, sessionId, role, contents);
     }
 
