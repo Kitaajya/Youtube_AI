@@ -189,7 +189,13 @@ public class VideoService {
         if(k==0) return Result.fail("删除失败");
         return Result.success();
     }
-    //修改我的评论
+    /**
+     * @说明: 此方法是修改评论方法。
+     * @since 2026/10/11~2026/12/26/21:23
+     * @废除声明: 已删除。为了防止某些人反悔他的言论而误导回复他的言论，进而引起更大的误会。废除的是前端按钮，但是后端没有移除。
+     *
+     *
+     * **/
     public Result<Map<String,Object>> editSelfComment(String newContent,String commentId,String myUserId){
         int k=vm.editSelfComment(newContent, commentId, myUserId);
         if(k==0) return Result.fail("修改失败");
