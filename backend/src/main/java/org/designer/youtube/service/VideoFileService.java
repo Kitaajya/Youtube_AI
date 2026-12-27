@@ -3,6 +3,7 @@ package org.designer.youtube.service;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.designer.youtube.RandomlyCreateID;
+import jakarta.servlet.http.HttpServletRequest;
 import org.designer.youtube.common.Result;
 import org.designer.youtube.mapper.UserInformationMapper;
 import org.designer.youtube.mapper.VideoMapper;
@@ -40,6 +41,7 @@ public class VideoFileService {
     private final VideoMapper vm;
     private final RandomlyCreateID idGen;
     private final UserInformationMapper uim;
+    private final IpLocationService ipLocationService;
 
     @Value("${video.storage.dir}")
     private String storageDir;
@@ -106,7 +108,8 @@ public class VideoFileService {
 
     @Transactional
     public Result<Map<String, Object>> uploadFile(String userId, String title, MultipartFile file,
-                                                  int clientDurationSec, int clientVertical,int isVipOnly) {
+                                                  int clientDurationSec, int clientVertical,int isVipOnly,
+                                                  HttpServletRequest request) {
         if (file == null || file.isEmpty()) return Result.fail("没有收到视频文件");
         if (title == null || title.trim().isEmpty()) return Result.fail("标题不能为空");
 
@@ -148,7 +151,8 @@ public class VideoFileService {
         try {
             // 调用 vm.uploadVideo 时传入 isVipOnly
             k = vm.uploadVideo(userId, title.trim(), target.toString(),
-                    isShort ? 1 : 0, durationSec, vertical, isVipOnly);
+                    isShort ? 1 : 0, durationSec, vertical, isVipOnly,
+                    ipLocationService.resolveFromRequest(request));
         } catch (RuntimeException e) {
             deleteQuietly(target);
             log.error("视频入库失败，已回收文件 {}", target, e);

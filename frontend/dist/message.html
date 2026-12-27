@@ -9,8 +9,8 @@
     <link rel="stylesheet" href="/css/vars.css">
     <script>(function(){try{var s=localStorage.getItem('yt-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
     <link rel="stylesheet" href="/css/dark.css">
-    <link rel="stylesheet" href="/css/style.css?v=29">
-    <link rel="stylesheet" href="/css/pm.css?v=19">
+    <link rel="stylesheet" href="/css/style.css?v=30">
+    <link rel="stylesheet" href="/css/pm.css?v=21">
 
     <!-- 👇 新增：引入 Markdown 解析器 (Marked) 和数学公式渲染器 (MathJax) -->
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
@@ -165,9 +165,29 @@
     </div>
 </div>
 
+<!-- ====== 问 AI 悬浮窗（与主页 DeepSeek 助手同款） ====== -->
+<button id="ai-toggle-btn" title="问 AI · DeepSeek" type="button">
+    <img src="/蓝色大肥鱼.png" alt="AI" style="width: 100%; height: 100%; object-fit: cover; border-radius: 50%;">
+</button>
+<div id="ai-chat-panel" class="hidden">
+    <div class="ai-header" id="ai-header" title="双击放大 / 还原">
+        <span>问 AI · DeepSeek</span>
+        <span class="ai-max-hint">双击放大</span>
+        <button id="ai-close-btn" type="button">✕</button>
+    </div>
+    <div id="ai-chat-container"></div>
+    <div class="pm-ask-ai-foot">
+        <span class="pm-ask-ai-status"></span>
+        <button type="button" data-ask-stop>停止</button>
+        <button type="button" data-ask-copy>复制</button>
+        <button type="button" data-ask-close>关闭</button>
+    </div>
+</div>
+<!-- ================================= -->
+
 <script src="/js/theme.js?v=1"></script>
-<script src="/js/common.js?v=45"></script>
-<script src="/js/message.js?v=19"></script>
+<script src="/js/common.js?v=46"></script>
+<script src="/js/message.js?v=23"></script>
 
 </body>
 </html>

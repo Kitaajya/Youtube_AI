@@ -324,16 +324,7 @@
             bodyHtml = `<div class="bubble markdown-body">${parsedHtml}</div>`;
         }
 
-        // 操作按钮：私信只能操作自己发的；群聊里撤回限本人+时限，删除是"仅自己视图"的软删除，谁都能删
-        let ops = '';
-        if ((mine || isGroup) && !withdrawn) {
-            const created = new Date(String(m.createTime).replace(' ', 'T')).getTime();
-            const fresh = !isNaN(created) && (Date.now() - created) / 1000 <= WITHDRAW_LIMIT_S;
-            ops = '<div class="m-ops">'
-                + (mine && fresh ? `<button class="m-op" data-withdraw="${YT.esc(msgId)}">撤回</button>` : '')
-                + `<button class="m-op" data-del="${YT.esc(msgId)}">删除</button>`
-                + '</div>';
-        }
+        // 撤回 / 删除 / 问 AI 统一收进右键菜单，气泡上不再显示常驻按钮
 
         if (isGroup) {
             // 头像：优先用群成员真实头像（后端 selectGroupMessage 已带出 senderAvatar），没有才退回首字母
@@ -347,7 +338,6 @@
                     <span class="pm-group-name">${YT.esc(who)}</span>
                     <div class="pm-msg ${mine ? 'me' : ''} ${withdrawn ? 'withdrawn' : ''}">
                         ${bodyHtml}
-                        ${ops}
                     </div>
                 </div>
             </div>`;
@@ -367,7 +357,6 @@
                     <div class="pm-msg ${mine ? 'me' : ''}" data-msg-id="${YT.esc(msgId)}">
                         ${bodyHtml}
                         <span class="m-time">${YT.esc(who)} · ${YT.esc(time)}</span>
-                        ${ops}
                     </div>
                 </div>
             </div>`;
@@ -565,6 +554,7 @@
         //if (!userId || userId.length !== 13) { YT.toast('用户ID应为13位'); return; }
         if (userId === me.userId) { YT.toast('不能和自己聊天'); return; }
 
+        hideCtxMenu(); removeAskAiBubble();
         currentGroup = null;
         msgs.classList.remove('group-mode'); /* 私信模式：还原默认样式 */
         ta.disabled = false;
@@ -600,6 +590,7 @@
     }
 
     async function openGroupChat(groupId, groupName) {
+        hideCtxMenu(); removeAskAiBubble();
         current = null;
         currentGroup = { groupId, groupName };
         msgs.classList.add('group-mode'); /* 群聊模式：启用微信样式 */
@@ -1052,6 +1043,208 @@
         }
     }
 
+    // ---------- 右键菜单：问 AI / 撤回 / 删除 / 收藏表情 ----------
+    const ctxMenu = document.createElement('div');
+    ctxMenu.id = 'pm-ctx-menu';
+    ctxMenu.className = 'pm-ctx-menu';
+    ctxMenu.hidden = true;
+    document.body.appendChild(ctxMenu);
+
+    let ctxTarget = null;
+    let askAbort = null;
+
+    function hideCtxMenu() {
+        ctxMenu.hidden = true;
+        ctxMenu.innerHTML = '';
+        ctxTarget = null;
+    }
+
+    // 后端限制：只面向群聊；表情、图片、视频、语音不能问 AI，文本和 doc 文档可以
+    function canAskAi(m, isGroup) {
+        if (!isGroup) return false;
+        if (Number(m.isWithdrawn || 0) === 1) return false;
+        const t = String(m.msgType || 'text').toLowerCase();
+        return ['', 'text', 'word', 'doc'].includes(t);
+    }
+
+    // ---------- 问 AI 悬浮窗（与主页 DeepSeek 助手同款） ----------
+    const aiFab = document.getElementById('ai-toggle-btn');
+    const aiPanel = document.getElementById('ai-chat-panel');
+    const aiContainer = document.getElementById('ai-chat-container');
+    const aiHeader = document.getElementById('ai-header');
+    const aiCloseBtn = document.getElementById('ai-close-btn');
+
+    const AI_EMPTY = '<div class="ai-message ai-msg"><div class="role">AI</div><div class="content">右键群聊消息，选择「问 AI」</div></div>';
+    const AI_ANSWER = '<div class="ai-message ai-msg"><div class="role">AI</div><div class="content" id="pm-ask-ai-content"></div></div>';
+
+    function showAiPanel() {
+        if (!aiPanel) return;
+        if (aiContainer && !aiContainer.innerHTML.trim()) aiContainer.innerHTML = AI_EMPTY;
+        aiPanel.classList.remove('hidden');
+    }
+    function hideAiPanel() {
+        if (aiPanel) aiPanel.classList.add('hidden');
+    }
+
+    if (aiFab && aiPanel) {
+        if (typeof YT !== 'undefined' && YT.makeDraggable) {
+            YT.makeDraggable(aiFab, { storageKey: 'yt_ai_fab_pos', panel: aiPanel });
+
+            const SIZE_KEY = 'yt_ai_panel_size';
+            const DEF = { w: 380, h: 600 };
+            const clampW = w => Math.max(320, Math.min(Math.round(window.innerWidth * 0.94), w));
+            const clampH = h => Math.max(300, Math.min(Math.round(window.innerHeight * 0.9), h));
+            const bigSize = () => ({
+                w: Math.round(Math.min(window.innerWidth * 0.72, 760)),
+                h: Math.round(window.innerHeight * 0.82)
+            });
+            function applySize(w, h) {
+                aiPanel.style.width = clampW(w) + 'px';
+                aiPanel.style.height = clampH(h) + 'px';
+            }
+            function isBig() {
+                if (aiPanel.classList.contains('ai-max')) return true;
+                const b = bigSize();
+                return Math.abs(aiPanel.offsetWidth - clampW(b.w)) < 24 && Math.abs(aiPanel.offsetHeight - clampH(b.h)) < 24;
+            }
+            function setBig(on) {
+                aiPanel.classList.toggle('ai-max', on);
+                const s = on ? bigSize() : DEF;
+                applySize(s.w, s.h);
+                try { localStorage.setItem(SIZE_KEY, JSON.stringify({ w: aiPanel.offsetWidth, h: aiPanel.offsetHeight })); } catch (e) {}
+            }
+            try {
+                const s = JSON.parse(localStorage.getItem(SIZE_KEY) || 'null');
+                if (s && s.w && s.h) applySize(s.w, s.h);
+            } catch (e) {}
+            if (aiHeader) aiHeader.addEventListener('dblclick', e => {
+                if (e.target.closest('#ai-close-btn')) return;
+                setBig(!isBig());
+            });
+        }
+        aiFab.addEventListener('click', () => {
+            if (aiPanel.classList.contains('hidden')) showAiPanel(); else hideAiPanel();
+        });
+        if (aiCloseBtn) aiCloseBtn.addEventListener('click', hideAiPanel);
+    }
+
+    function renderAskAi(text, status) {
+        const box = document.getElementById('pm-ask-ai-content');
+        if (!box) return;
+        if (window.marked) box.innerHTML = window.marked.parse(text || '正在思考...');
+        else box.innerHTML = YT.esc(text || '正在思考...').replace(/\n/g, '<br>');
+        const st = document.querySelector('#ai-chat-panel .pm-ask-ai-status');
+        if (st) st.textContent = status || '';
+        if (window.MathJax && window.MathJax.typesetPromise) {
+            MathJax.typesetPromise([box]).catch(() => {});
+        }
+        if (aiContainer) aiContainer.scrollTop = aiContainer.scrollHeight;
+    }
+
+    function removeAskAiBubble() {
+        if (askAbort) { try { askAbort.abort(); } catch (e) {} askAbort = null; }
+        if (aiContainer) aiContainer.innerHTML = '';
+        const st = document.querySelector('#ai-chat-panel .pm-ask-ai-status');
+        if (st) st.textContent = '';
+        hideAiPanel();
+    }
+
+    // 兼容纯文本流与 SSE（data: 前缀）
+    function sseToText(raw) {
+        if (!raw || !raw.trimStart().startsWith('data:')) return raw || '';
+        return raw.split(/\r?\n/)
+            .filter(l => l.startsWith('data:'))
+            .map(l => l.slice(5).replace(/^ /, ''))
+            .join('');
+    }
+
+    async function askMessage2DeepSeek(groupId, messageId, userId) {
+        removeAskAiBubble();
+        const abort = new AbortController();
+        askAbort = abort;
+        if (aiContainer) aiContainer.innerHTML = AI_ANSWER;
+        showAiPanel();
+        renderAskAi('正在思考...', '正在生成 · 仅你可见');
+
+        let raw = '', full = '';
+        try {
+            const body = new URLSearchParams({ groupId, messageId, userId });
+            const resp = await fetch('/api/private_message/asd/message/to/deepseek', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+                body: body.toString(),
+                signal: abort.signal
+            });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const reader = resp.body.getReader();
+            const decoder = new TextDecoder('utf-8');
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                raw += decoder.decode(value, { stream: true });
+                full = sseToText(raw);
+                renderAskAi(full, '正在生成 · 仅你可见');
+            }
+            raw += decoder.decode();
+            full = sseToText(raw);
+            renderAskAi(full || '（无回答）', '已完成 · 仅你可见');
+        } catch (e) {
+            if (e.name === 'AbortError') {
+                renderAskAi(full || '（已停止）', '已停止');
+            } else {
+                renderAskAi('问 AI 失败：' + (e.message || '未知错误'), '请求失败');
+            }
+        } finally {
+            if (askAbort === abort) askAbort = null;
+            const stopBtn = document.querySelector('#ai-chat-panel [data-ask-stop]');
+            if (stopBtn) stopBtn.style.display = 'none';
+        }
+    }
+
+    function showCtxMenu(e, node, msgId, m, isGroup) {
+        const emojiEl = node.querySelector('.bubble.emoji[data-emoji-file]');
+        const emojiFile = emojiEl ? emojiEl.dataset.emojiFile : '';
+        const items = [];
+        if (canAskAi(m, isGroup)) items.push({ key: 'ai', label: '问 AI' });
+        if (emojiFile) items.push({ key: 'fav', label: '收藏到我的表情' });
+
+        const withdrawn = Number(m.isWithdrawn || 0) === 1;
+        if (!withdrawn) {
+            const created = new Date(String(m.createTime).replace(' ', 'T')).getTime();
+            const fresh = !isNaN(created) && (Date.now() - created) / 1000 <= WITHDRAW_LIMIT_S;
+            if (String(m.fromUser) === me.userId && fresh) items.push({ key: 'withdraw', label: '撤回' });
+            items.push({ key: 'delete', label: '删除', danger: true });
+        }
+        if (!items.length) { hideCtxMenu(); return; }
+
+        e.preventDefault();
+        ctxTarget = { msgId, msg: m, node, isGroup, emojiFile };
+        ctxMenu.innerHTML = items.map(it =>
+            `<button type="button" class="pm-ctx-item ${it.danger ? 'danger' : ''}" data-ctx="${it.key}">${it.label}</button>`
+        ).join('');
+        ctxMenu.hidden = false;
+        const w = ctxMenu.offsetWidth, h = ctxMenu.offsetHeight;
+        ctxMenu.style.left = Math.max(8, Math.min(e.clientX, window.innerWidth - w - 8)) + 'px';
+        ctxMenu.style.top = Math.max(8, Math.min(e.clientY, window.innerHeight - h - 8)) + 'px';
+    }
+
+    ctxMenu.addEventListener('click', e => {
+        const item = e.target.closest('[data-ctx]');
+        if (!item || !ctxTarget) return;
+        const t = ctxTarget;
+        const key = item.dataset.ctx;
+        hideCtxMenu();
+        if (key === 'ai') askMessage2DeepSeek(currentGroup && currentGroup.groupId, t.msgId, me.userId);
+        else if (key === 'fav') favoriteEmoji(t.emojiFile);
+        else if (key === 'withdraw') doWithdraw(t.msgId, t.node);
+        else if (key === 'delete') doDeleteFromMySide(t.msgId, t.node);
+    });
+    document.addEventListener('click', e => {
+        if (!ctxMenu.hidden && !ctxMenu.contains(e.target)) hideCtxMenu();
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCtxMenu(); });
+    window.addEventListener('scroll', hideCtxMenu, true);
+
     // ---------- AI 自动回复 ----------
     const processedAiMsgIds = new Set();
 
@@ -1413,11 +1606,19 @@
     });
 
     // ---------- 事件绑定 ----------
-    msgs.addEventListener('click', e => {
-        const w = e.target.closest('[data-withdraw]');
-        if (w) { doWithdraw(w.dataset.withdraw, w.closest('[data-msg-id]')); return; }
-        const d = e.target.closest('[data-del]');
-        if (d) { doDeleteFromMySide(d.dataset.del, d.closest('[data-msg-id]')); }
+    // 悬浮窗底部按钮
+    document.addEventListener('click', e => {
+        const stop = e.target.closest('[data-ask-stop]');
+        if (stop) { if (askAbort) askAbort.abort(); return; }
+        const close = e.target.closest('[data-ask-close]');
+        if (close) { hideAiPanel(); return; }
+        const copy = e.target.closest('[data-ask-copy]');
+        if (copy) {
+            const text = document.getElementById('pm-ask-ai-content')?.innerText || '';
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => YT.toast('已复制')).catch(() => YT.toast('复制失败'));
+            } else YT.toast('当前浏览器不支持复制');
+        }
     });
 
     ta.addEventListener('keydown', e => {
@@ -1470,13 +1671,16 @@
             if (f) uploadMyEmoji(f);
         });
     }
-    // 右键聊天里的表情气泡 -> 收藏到「我的表情」
+    // 右键消息 -> 问 AI / 收藏表情 / 撤回 / 删除
     if (msgs) {
         msgs.addEventListener('contextmenu', e => {
-            const bubble = e.target.closest('.bubble.emoji[data-emoji-file]');
-            if (!bubble) return;
-            e.preventDefault();
-            favoriteEmoji(bubble.dataset.emojiFile);
+            if (e.target.closest('#ai-chat-panel') || e.target.closest('#ai-toggle-btn')) return;
+            const node = e.target.closest('[data-msg-id]');
+            if (!node) { hideCtxMenu(); return; }
+            const msgId = node.dataset.msgId;
+            const m = curList.find(x => String(x.msgId) === String(msgId));
+            if (!m) { hideCtxMenu(); return; }
+            showCtxMenu(e, node, msgId, m, !!currentGroup);
         });
     }
 

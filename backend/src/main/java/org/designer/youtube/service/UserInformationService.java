@@ -1,6 +1,7 @@
 package org.designer.youtube.service;
 
 import jakarta.annotation.Nonnull;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.apache.ibatis.annotations.Param;
 import org.designer.youtube.RandomlyCreateID;
@@ -22,10 +23,12 @@ import java.util.Map;
 public class UserInformationService {
     private final UserInformationMapper userInformationMapper;
     private final RandomlyCreateID randomlyCreateID;
+    private final IpLocationService ipLocationService;
 
     //注册账号
     public Map<String,Object> createNewAccount(String username, String password,
-                                               String nickname, String email, String phone){
+                                               String nickname, String email, String phone,
+                                               HttpServletRequest request){
         //用户名查重，避免唯一键冲突
         if(userInformationMapper.selectByUsername(username) != null)
             return Map.of("success", false, "message", "用户名已存在");
@@ -38,7 +41,8 @@ public class UserInformationService {
 
         //再插入（只插一次）
         try {
-            int k = userInformationMapper.createNewAccount(userId, username, password, nickname, email, phone);
+            int k = userInformationMapper.createNewAccount(userId, username, password, nickname, email, phone,
+                    ipLocationService.resolveFromRequest(request));
             if(k == 0) return Map.of("success", false, "message", "创建失败");
             return Map.of("success", true, "message", "创建成功");
         } catch (DuplicateKeyException e){
@@ -48,18 +52,26 @@ public class UserInformationService {
     }
 
     //登录
-    public Map<String,Object> login(String username, String password){
+    public Map<String,Object> login(String username, String password, HttpServletRequest request){
         UserInformation user = userInformationMapper.selectByUsername(username);
         if(user == null)
             return Map.of("success", false, "message", "用户不存在");
         if(!user.getPassword().equals(password))
             return Map.of("success", false, "message", "密码错误");
 
+        // 合规要求：登录时刷新账号 IP 属地，账号信息页展示
+        String ipLocation = ipLocationService.resolveFromRequest(request);
+        try {
+            userInformationMapper.updateIpLocation(user.getUserId(), ipLocation);
+        } catch (Exception ignored) {
+        }
+
         Map<String,Object> data = new HashMap<>();
         data.put("success", true);
         data.put("message", "登录成功");
         data.put("userId", user.getUserId());
         data.put("nickname", user.getNickname());
+        data.put("ipLocation", ipLocation);
         return data;
     }
 

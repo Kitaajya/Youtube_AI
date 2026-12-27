@@ -26,8 +26,9 @@ public interface DynamicMapper {
                                            @Param("content") String content,
                                            @Param("createTime") LocalDateTime createTime);
 
-    @Insert("INSERT INTO dynamic(myid,user_id,content) VALUES(#{id},#{userId},#{content})")
-    int writeDynamic(@Param("content")String content,@Param("id")String id,@Param("userId")String userId);
+    @Insert("INSERT INTO dynamic(myid,user_id,content,ip_location) VALUES(#{id},#{userId},#{content},#{ipLocation})")
+    int writeDynamic(@Param("content")String content,@Param("id")String id,@Param("userId")String userId,
+                     @Param("ipLocation") String ipLocation);
 
     @Delete("DELETE FROM dynamic WHERE myid=#{id} AND create_time=#{createTime}")
     int deleteDynamic(@Param("id")String id,@Param("createTime") LocalDateTime createTime);
@@ -55,7 +56,7 @@ public interface DynamicMapper {
     //mentions：这条动态 @ 了谁，JSON 数组 [{"userId":..,"nickname":..}]，前端据此把正文里的 @昵称 变成可点链接
     //（昵称可以重名，所以必须带 userId，不能只按昵称反查）
     @Select("""
-    SELECT d.myid, d.user_id, d.content,
+    SELECT d.myid, d.user_id, d.content, d.ip_location,
            DATE_FORMAT(d.create_time, '%Y-%m-%dT%H:%i:%s') AS create_time,
            u.nickname AS nickname, u.avatar AS avatar,
            (SELECT COUNT(*) FROM content_comments cc WHERE cc.dynamic_id = d.myid) AS comment_count,
@@ -75,7 +76,7 @@ public interface DynamicMapper {
 
     //全站动态流（动态页「全部」标签）
     @Select("""
-    SELECT d.myid, d.user_id, d.content,
+    SELECT d.myid, d.user_id, d.content, d.ip_location,
            DATE_FORMAT(d.create_time, '%Y-%m-%dT%H:%i:%s') AS create_time,
            u.nickname AS nickname, u.avatar AS avatar,
            (SELECT COUNT(*) FROM content_comments cc WHERE cc.dynamic_id = d.myid) AS comment_count,

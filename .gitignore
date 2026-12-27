@@ -44,3 +44,4 @@ desktop/edge-app/backend.log.*.gz
 backend/src/main/java/user_emoji/
 .cache/
 backend/logs/
+backend/data/ipdb/*.xdb

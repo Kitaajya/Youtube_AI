@@ -326,7 +326,7 @@
         return `<div class="gm-cmt" data-cid="${esc(cid)}">
             ${avatar(name, av, isReply ? 'sm' : '')}
             <div class="gm-cmt-main">
-                <div class="gm-cmt-head"><span class="gm-cmt-author">${esc(name)}</span><span class="gm-cmt-time">${timeText(time)}</span></div>
+                <div class="gm-cmt-head"><span class="gm-cmt-author">${esc(name)}</span><span class="gm-cmt-time">${timeText(time)}</span>${YT.ipTag(c)}</div>
                 <div class="gm-cmt-text">${esc(text)}</div>
                 <div class="gm-cmt-ops">
                     <button type="button" class="gm-cmt-like${myLiked ? ' liked' : ''}" data-act="like" data-cid="${esc(cid)}" title="${myLiked ? '取消点赞' : '点赞'}">${myLiked ? cmtSvgLiked : cmtSvgLike}<span class="gm-cmt-like-n">${likeCount > 0 ? likeCount : ''}</span></button>

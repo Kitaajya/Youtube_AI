@@ -1,5 +1,6 @@
 package org.designer.youtube.service;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.designer.youtube.common.Result;
@@ -19,6 +20,7 @@ import java.util.Map;
 //@Cacheable，不能加缓存，因为Spring不认识Flux
 public class DynamicService {
     public final DynamicMapper dynamicMapper;
+    private final IpLocationService ipLocationService;
 
     /**
      *
@@ -36,9 +38,10 @@ public class DynamicService {
     public Result<List<Map<String,Object>>> selectDynamic(String id, String content, LocalDateTime createTime){
         return Result.success(dynamicMapper.selectDynamic(id, content, createTime));
     }
-    public Result<Map<String,Object>> writeDynamic(String content,String id,String userId){
+    public Result<Map<String,Object>> writeDynamic(String content,String id,String userId, HttpServletRequest request){
         log.info("测试写动态");
-        int k=dynamicMapper.writeDynamic(content, id, userId);
+        String ipLocation = ipLocationService.resolveFromRequest(request);
+        int k=dynamicMapper.writeDynamic(content, id, userId, ipLocation);
         if(k==0) return Result.fail("写动态失败！");
         Map<String,Object> data = new LinkedHashMap<>();
         data.put("id", id);

@@ -1,5 +1,6 @@
 package org.designer.youtube.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.designer.youtube.common.Result;
 import org.designer.youtube.service.GameCommentService;
@@ -34,8 +35,9 @@ public class GameCommentController {
                                  @RequestParam Long gameId,
                                  @RequestParam String userId,
                                  @RequestParam(required = false) String parentId,
-                                 @RequestParam String contents) {
-        return gameCommentService.insert(commentId, gameId, userId, parentId, contents);
+                                 @RequestParam String contents,
+                                 HttpServletRequest request) {
+        return gameCommentService.insert(commentId, gameId, userId, parentId, contents, request);
     }
 
     @PostMapping("/update")

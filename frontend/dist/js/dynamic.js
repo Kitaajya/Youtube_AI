@@ -144,7 +144,7 @@
                 <a href="profile.html?userId=${encodeURIComponent(uid)}">${YT.avatarHtml(nm, YT.pick(d, 'avatar'))}</a>
                 <div class="dyn-item-who">
                     <a class="dyn-item-name" href="profile.html?userId=${encodeURIComponent(uid)}">${YT.esc(nm)}</a>
-                    <div class="dyn-item-sub">${YT.esc(YT.timeAgo(time))} · 发布了动态</div>
+                    <div class="dyn-item-sub">${YT.esc(YT.timeAgo(time))} · 发布了动态${YT.ipTag(d)}</div>
                 </div>
                 ${mine ? `<div class="dyn-more">
                     <button class="dyn-more-btn" type="button" title="更多操作">⋮</button>

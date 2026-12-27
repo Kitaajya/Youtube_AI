@@ -62,8 +62,8 @@ import java.util.Map;
 public interface VideoMapper {
     //增加我的视频，返回受影响行数（1 表示成功，0 表示失败）
     @Insert("""
-    INSERT INTO video(user_id,title,video_path,is_short,duration_sec,is_vertical,is_vip_only)
-    VALUES(#{userId},#{title},#{videoPath},#{isShort},#{durationSec},#{isVertical},#{isVipOnly})
+    INSERT INTO video(user_id,title,video_path,is_short,duration_sec,is_vertical,is_vip_only,ip_location)
+    VALUES(#{userId},#{title},#{videoPath},#{isShort},#{durationSec},#{isVertical},#{isVipOnly},#{ipLocation})
     """)
     int uploadVideo(@Param("userId")        String userId,
                     @Param("title")         String title,
@@ -71,7 +71,8 @@ public interface VideoMapper {
                     @Param("isShort")       int isShort,
                     @Param("durationSec")   int durationSec,
                     @Param("isVertical")    int isVertical,
-                    @Param("isVipOnly")     int isVipOnly); // 新增参数
+                    @Param("isVipOnly")     int isVipOnly,
+                    @Param("ipLocation")    String ipLocation); // 新增参数
 
     //取刚上传视频的自增ID：必须与 uploadVideo 在同一事务中调用（Service 方法上加 @Transactional）
     @Select("SELECT LAST_INSERT_ID()")
@@ -322,7 +323,7 @@ public interface VideoMapper {
      //
     @Select("""
     SELECT vc.comment_id, vc.video_id, vc.user_id, vc.contents, vc.parent_id, vc.create_time,
-           vc.comment_type, vc.emoji_id, vc.emoji_owner,
+           vc.comment_type, vc.emoji_id, vc.emoji_owner, vc.ip_location,
            CASE
              WHEN ei.file_name IS NOT NULL THEN CONCAT('/emoji/', ei.file_name)
              WHEN ue.file_name IS NOT NULL AND LEFT(ue.file_name, 6) = 'emoji_' THEN CONCAT('/videos/', ue.file_name)
@@ -365,18 +366,19 @@ public interface VideoMapper {
                         @Param("myUserId")   String myUserId);
     //对video_id为videoId的视频增添我的评论（parentId 传 null 表示一级评论）
     @Insert("""
-    INSERT INTO video_comment(comment_id, video_id, user_id, contents, parent_id)
-    VALUES(#{commentId}, #{videoId}, #{userId}, #{content}, #{parentId})
+    INSERT INTO video_comment(comment_id, video_id, user_id, contents, parent_id, ip_location)
+    VALUES(#{commentId}, #{videoId}, #{userId}, #{content}, #{parentId}, #{ipLocation})
     """)
     int addComment(@Param("commentId")  String commentId,
                    @Param("videoId")    long videoId,
                    @Param("userId")     String userId,
                    @Param("content")    String content,
-                   @Param("parentId")   String parentId);
+                   @Param("parentId")   String parentId,
+                   @Param("ipLocation") String ipLocation);
     //查某条评论下的全部回复（楼中楼）；与主列表一样带出表情评论的 url，否则回复里的表情会渲染成空气泡
     @Select("""
     SELECT vc.comment_id, vc.user_id, vc.contents, vc.create_time,
-           vc.comment_type, vc.emoji_id, vc.emoji_owner,
+           vc.comment_type, vc.emoji_id, vc.emoji_owner, vc.ip_location,
            CASE
              WHEN ei.file_name IS NOT NULL THEN CONCAT('/emoji/', ei.file_name)
              WHEN ue.file_name IS NOT NULL AND LEFT(ue.file_name, 6) = 'emoji_' THEN CONCAT('/videos/', ue.file_name)
@@ -1137,9 +1139,9 @@ public interface VideoMapper {
      */
     @Insert("""
     INSERT INTO video_comment(comment_id, video_id, user_id, contents, parent_id,
-                              comment_type, emoji_id, emoji_owner)
+                              comment_type, emoji_id, emoji_owner, ip_location)
     VALUES(#{commentId}, #{videoId}, #{userId}, #{content}, #{parentId},
-           #{commentType}, #{emojiId}, #{emojiOwner})
+           #{commentType}, #{emojiId}, #{emojiOwner}, #{ipLocation})
     """)
     int addCommentWithEmoji(@Param("commentId")   String commentId,
                             @Param("videoId")     long   videoId,
@@ -1148,7 +1150,8 @@ public interface VideoMapper {
                             @Param("parentId")    String parentId,
                             @Param("commentType") String commentType,
                             @Param("emojiId")     String emojiId,
-                            @Param("emojiOwner")  String emojiOwner    );
+                            @Param("emojiOwner")  String emojiOwner,
+                            @Param("ipLocation")  String ipLocation    );
 
     /** 表情评论入库前校验：官方表情必须真实存在且启用 */
     @Select("SELECT COUNT(*) FROM emoji_item WHERE emoji_id = #{emojiId} AND enabled = 1")

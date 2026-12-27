@@ -129,8 +129,12 @@
             signBtn.style.display = '';
             YT.api.get('/api/user/info', { userId: me.userId })
                 .then(r => {
-                    curSign = String(YT.pick((r && r.data) || {}, 'signature') || '');
+                    const info = (r && r.data) || {};
+                    curSign = String(YT.pick(info, 'signature') || '');
                     paintSign();
+                    const ipDesc = document.getElementById('set-ip-desc');
+                    const loc = String(YT.pick(info, 'ip_location', 'ipLocation') || '').trim();
+                    if (ipDesc) ipDesc.textContent = loc ? 'IP属地：' + loc : '暂无记录，登录后会显示';
                 }).catch(() => { });
 
             signBtn.addEventListener('click', () => {

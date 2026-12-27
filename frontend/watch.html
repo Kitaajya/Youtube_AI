@@ -9,7 +9,8 @@
     <link rel="stylesheet" href="css/vars.css">
     <script>(function(){try{var s=localStorage.getItem('yt-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
     <link rel="stylesheet" href="css/dark.css">
-    <link rel="stylesheet" href="css/style.css?v=29">
+    <link rel="stylesheet" href="css/style.css?v=30">
+    <link rel="stylesheet" href="css/words.css?v=1">
 </head>
 <body>
 <div id="app-header"></div>
@@ -92,19 +93,32 @@
         <div class="w-desc" id="w-desc"></div>
 
         <!-- 视频转写文字 + DeepSeek 审核 -->
-        <section id="words-panel" hidden style="margin:14px 0 20px; padding:14px; background:var(--surface-2); border:1px solid var(--border,var(--link)); border-radius:8px;">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
-                <div style="font-weight:600; font-size:15px;">
-                    &#128221; 视频文字提取 &amp; DeepSeek 审核
-                    <span id="words-status" style="font-weight:400; font-size:12px; opacity:.7; margin-left:6px;"></span>
+        <section id="words-panel" class="wp" hidden>
+            <div class="wp-head">
+                <div class="wp-title">
+                    <span class="wp-icon">&#128221;</span>
+                    <div>
+                        <div class="wp-h">视频文字提取 &amp; DeepSeek 审核</div>
+                        <div class="wp-sub" id="words-status">准备就绪</div>
+                    </div>
                 </div>
-                <button type="button" id="btn-words-copy" class="btn sm">复制全文</button>
+                <div class="wp-actions">
+                    <button type="button" id="btn-words-copy" class="wp-btn">复制全文</button>
+                    <button type="button" id="btn-words-toggle" class="wp-btn">展开全文</button>
+                </div>
             </div>
-            <div style="font-size:13px; opacity:.75; margin-bottom:8px;">视频转写文字</div>
-            <div id="words-text" style="white-space:pre-wrap; word-break:break-word; font-size:14px; line-height:1.7; max-height:320px; overflow:auto; padding:10px; background:var(--surface); border:1px solid var(--border,rgba(128,128,128,.25)); border-radius:6px;">等待提取…</div>
-            <div id="words-audit-wrap" style="margin-top:12px;" hidden>
-                <div style="font-size:13px; opacity:.75; margin-bottom:8px;">DeepSeek 审核结论</div>
-                <div id="words-audit" style="white-space:pre-wrap; word-break:break-word; font-size:14px; line-height:1.7; padding:10px; border-left:3px solid var(--link); border-radius:4px; background:var(--surface);"></div>
+            <div class="wp-body">
+                <div class="wp-card">
+                    <div class="wp-card-head">
+                        <span class="wp-mark"></span>转写文字
+                        <span class="wp-count" id="words-count"></span>
+                    </div>
+                    <div class="wp-card-body" id="words-text"><span class="wp-muted">等待提取…</span></div>
+                </div>
+                <div class="wp-card wp-audit" id="words-audit-wrap" hidden>
+                    <div class="wp-card-head"><span class="wp-mark"></span>DeepSeek 审核结论</div>
+                    <div class="wp-card-body" id="words-audit"></div>
+                </div>
             </div>
         </section>
 
@@ -151,7 +165,7 @@
 </div>
 
 <script src="js/theme.js?v=1"></script>
-<script src="js/common.js?v=45"></script>
-<script src="js/watch.js?v=31"></script>
+<script src="js/common.js?v=46"></script>
+<script src="js/watch.js?v=35"></script>
 </body>
 </html>

@@ -37,6 +37,7 @@ package org.designer.youtube.controller;
  *
  * **/
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.designer.youtube.common.Result;
 import org.designer.youtube.service.VideoFileService;
@@ -78,16 +79,18 @@ public class VideoController {
                                                        @RequestParam MultipartFile file,
                                                        @RequestParam(defaultValue = "-1") int clientDurationSec,
                                                        @RequestParam(defaultValue = "-1") int clientVertical,
-                                                       @RequestParam(defaultValue = "0") int isVipOnly) { // 新增
-        return vfs.uploadFile(userId, title, file, clientDurationSec, clientVertical, isVipOnly);
+                                                       @RequestParam(defaultValue = "0") int isVipOnly,
+                                                       HttpServletRequest request) { // 新增
+        return vfs.uploadFile(userId, title, file, clientDurationSec, clientVertical, isVipOnly, request);
     }
 
     //上传视频（旧方式：只登记服务器上的路径字符串，文件本体不经过服务器）
     @PostMapping("/upload")
     public Result<Map<String, Object>> uploadVideo(@RequestParam String userId,
                                                    @RequestParam String title,
-                                                   @RequestParam String videoPath) {
-        return vs.uploadVideo(userId, title, videoPath);
+                                                   @RequestParam String videoPath,
+                                                   HttpServletRequest request) {
+        return vs.uploadVideo(userId, title, videoPath, request);
     }
 
     //显示视频标题
@@ -194,8 +197,9 @@ public class VideoController {
     public Result<Map<String,Object>> addComment(@RequestParam String commentId,@RequestParam long videoId,
                                                  @RequestParam String userId,
                                                  @RequestParam String content,
-                                                 @RequestParam(required = false) String parentId) {
-        return vs.addComment(commentId, videoId, userId, content, parentId);
+                                                 @RequestParam(required = false) String parentId,
+                                                 HttpServletRequest request) {
+        return vs.addComment(commentId, videoId, userId, content, parentId, request);
     }
     //查某条评论下的全部回复（楼中楼）
     @GetMapping("/select/parent/comments")
@@ -537,8 +541,9 @@ public class VideoController {
                                                           @RequestParam(required = false) String parentId,
                                                           @RequestParam(required = false) String commentType,
                                                           @RequestParam(required = false) String emojiId,
-                                                          @RequestParam(required = false) String emojiOwner){
-        return vs.addCommentWithEmoji(commentId, videoId, userId, content, parentId, commentType, emojiId, emojiOwner);
+                                                          @RequestParam(required = false) String emojiOwner,
+                                                          HttpServletRequest request){
+        return vs.addCommentWithEmoji(commentId, videoId, userId, content, parentId, commentType, emojiId, emojiOwner, request);
     }
 
     /**

@@ -11,11 +11,16 @@ import java.util.Map;
 public interface UserInformationMapper {
     //注册账号
     @Insert("""
-    INSERT INTO user_information(user_id,username,password,nickname,email,phone) 
-    VALUES(#{userId},#{username},#{password},#{nickname},#{email},#{phone});
+    INSERT INTO user_information(user_id,username,password,nickname,email,phone,ip_location) 
+    VALUES(#{userId},#{username},#{password},#{nickname},#{email},#{phone},#{ipLocation});
     """)
     int createNewAccount(@Param("userId") String userId,@Param("username") String username,@Param("password") String password,
-                         @Param("nickname") String nickname,@Param("email") String email,@Param("phone") String phone);
+                         @Param("nickname") String nickname,@Param("email") String email,@Param("phone") String phone,
+                         @Param("ipLocation") String ipLocation);
+
+    /** 登录或更新资料时刷新账号 IP 属地 */
+    @Update("UPDATE user_information SET ip_location = #{ipLocation} WHERE user_id = #{userId}")
+    int updateIpLocation(@Param("userId") String userId, @Param("ipLocation") String ipLocation);
     //查重id
     @Select("SELECT COUNT(*) FROM user_information WHERE user_id = #{userId}")
     int isDuplicate(@Param("userId") String userId);
@@ -159,7 +164,7 @@ public interface UserInformationMapper {
      * 之前只能退化成硬编码的 "UP主"，这里让页面按 ID 反查真实昵称/头像。
      */
     @Select("""
-    SELECT user_id AS userId, nickname, username, avatar, signature
+    SELECT user_id AS userId, nickname, username, avatar, signature, ip_location AS ipLocation
     FROM user_information
     WHERE user_id = #{userId}
     """)

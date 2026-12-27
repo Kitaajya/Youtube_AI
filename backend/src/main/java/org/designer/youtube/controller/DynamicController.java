@@ -1,5 +1,6 @@
 package org.designer.youtube.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.designer.youtube.common.Result;
 import org.designer.youtube.service.DynamicService;
@@ -23,8 +24,9 @@ public class DynamicController {
         return dynamicService.selectDynamic(id, content, createTime);
     }
     @PostMapping("/dynamic/write")
-    public Result<Map<String,Object>> writeDynamic(@RequestParam String content,@RequestParam String id,@RequestParam String userId){
-        return dynamicService.writeDynamic(content,id,userId);
+    public Result<Map<String,Object>> writeDynamic(@RequestParam String content,@RequestParam String id,@RequestParam String userId,
+                                                   HttpServletRequest request){
+        return dynamicService.writeDynamic(content,id,userId,request);
     }
     @DeleteMapping("/dynamic/delete")
     public Result<Map<String,Object>> deleteDynamic(@RequestParam String id,@RequestParam LocalDateTime createTime){

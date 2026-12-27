@@ -1,0 +1,224 @@
+/* 视频文字提取 & DeepSeek 审核面板（明暗主题自适应） */
+.wp {
+    margin: 18px 0 24px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, .07);
+}
+
+.wp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--border);
+}
+
+.wp-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.wp-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    background: var(--surface-3);
+    flex: none;
+}
+
+.wp-h {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.3;
+}
+
+.wp-sub {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 3px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wp-live {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--link);
+    display: inline-block;
+    animation: wp-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes wp-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: .35; transform: scale(.7); }
+}
+
+.wp-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wp-btn {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-primary);
+    font-size: 12px;
+    padding: 6px 11px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background .15s, border-color .15s;
+}
+
+.wp-btn:hover {
+    background: var(--surface-hover);
+    border-color: var(--text-tertiary);
+}
+
+.wp-btn:disabled {
+    opacity: .5;
+    cursor: default;
+}
+
+.wp-body {
+    padding: 14px 16px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.wp-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.wp-card-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+}
+
+.wp-mark {
+    width: 3px;
+    height: 13px;
+    border-radius: 2px;
+    background: var(--text-tertiary);
+    flex: none;
+}
+
+.wp-audit .wp-mark {
+    background: var(--link);
+}
+
+.wp-count {
+    margin-left: auto;
+    font-weight: 400;
+    color: var(--text-tertiary);
+    font-size: 11px;
+}
+
+.wp-card-body {
+    padding: 12px 14px;
+    font-size: 14px;
+    line-height: 1.8;
+    color: var(--text-primary);
+    max-height: 240px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    word-break: break-word;
+}
+
+.wp.expanded .wp-card-body {
+    max-height: none;
+}
+
+.wp-audit .wp-card-body {
+    max-height: none;
+}
+
+.wp-card-body p {
+    margin: 0 0 10px;
+}
+
+.wp-card-body p:last-child {
+    margin-bottom: 0;
+}
+
+.wp-muted {
+    color: var(--text-secondary);
+    font-size: 13px;
+}
+
+.wp-verdict {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 5px 11px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+}
+
+.wp-verdict.pass {
+    color: #16a34a;
+    background: rgba(22, 163, 74, .12);
+    border: 1px solid rgba(22, 163, 74, .28);
+}
+
+[data-theme="dark"] .wp-verdict.pass {
+    color: #4ade80;
+    background: rgba(74, 222, 128, .12);
+    border-color: rgba(74, 222, 128, .3);
+}
+
+.wp-verdict.fail {
+    color: var(--danger);
+    background: rgba(255, 78, 69, .12);
+    border: 1px solid rgba(255, 78, 69, .3);
+}
+
+.wp-reason {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.wp-note {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border);
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+/* 细滚动条 */
+.wp-card-body::-webkit-scrollbar {
+    width: 6px;
+}
+
+.wp-card-body::-webkit-scrollbar-thumb {
+    background: var(--surface-3);
+    border-radius: 3px;
+}

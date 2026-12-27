@@ -735,4 +735,98 @@ public class PrivateMessageService {
         if (k == 0) return Result.fail("上传失败");
         return Result.success("上传成功", Map.of("emojiId", emojiId, "fileName", fileName, "name", name));
     }
+
+    /**
+     * @since 2026/12/27/16:19
+     * @author Conan Doyle
+     * @说明1: 如果在群聊或私信中用户遇到读不懂的message了，右键召唤DeepSeek询问。召唤标识：问AI。此外，把原来的“删除、撤回”
+     * 等功能也都修改到右键里，不再显示使用。AI会解释用户指定的message。指定的message不限于自己发的或是他人发的，也就是说，任
+     * 何message都可以召唤DeepSeek来解释。当然，必须不能触发违禁词，否则DeepSeek直接返回“我不能回答此问题”。DeepSeek的回
+     * 答不入库，也就是说它是实时的功能，解答用完就销毁了。用户不能对表情包、图片提问。但是可以对doc文档提问，DeepSeek会浏览doc
+     * 文档。此方法只面向群聊，且谁召唤的DeepSeek，只向谁展示，不对外公开，也就是说，其他人无法看到你是否召唤了DeepSeek，也无法
+     * 看到DeepSeek的回答。
+     *
+     * @说明2: 由于之前设计了用户可以单方面删除消息，即用户A，B，C……删除了messageId1，messageId2，messageId3……，不影响其他没有
+     * 删除messageId为messageId1，messageId2，messageId3……的用户查看这些message，那么不考虑软删除的影响，因为软删除后，message
+     * 不会再次显示到进行过有效删除后的用户的前端界面上。
+     * 
+     * @see #selectGroupMessageForDeepSeek(ChatClient, String, String)
+     * 
+     * 
+     * @设计想法: 由于用户右键某条message选择召唤了DeepSeek，那就只对该用户展示DeepSeek的回答，因此，用到以下形参：
+     * {@code ChatClient client,String messageId,String userId}
+     * @param client 召唤DeepSeek
+     * @param groupId 若召唤DeepSeek，首先得拿到群聊id
+     * @param messageId 右键message_id为messageId的message
+     * @param userId 用户user_id为userId的用户id，DeepSeek只向此用户（我，且只能是我）展示
+     * <div>
+     * 群聊message表：
+     * <pre>
+     *     {@code
+     *     CREATE TABLE IF NOT EXISTS group_message (
+     *         msg_id      VARCHAR(13)  NOT NULL,              -- 消息ID
+     *         group_id    VARCHAR(13)  NOT NULL,              -- 发到哪个群
+     *         from_user   VARCHAR(13)  NOT NULL,              -- 谁发的
+     *         contents    VARCHAR(500) NOT NULL,              -- 消息正文
+     *         msg_type    VARCHAR(10)  NOT NULL DEFAULT 'text' COMMENT '消息类型：text / image / video / emoji',
+     *         media_path  VARCHAR(500) NULL                   COMMENT '媒体文件名',
+     *         create_time DATETIME     DEFAULT CURRENT_TIMESTAMP,
+     *         PRIMARY KEY (msg_id),
+     *         KEY idx_gmsg_group (group_id, create_time),     -- 拉取群聊天记录走索引
+     *         CONSTRAINT fk_gmsg_group FOREIGN KEY (group_id)
+     *             REFERENCES chat_group(group_id) ON DELETE CASCADE,
+     *         CONSTRAINT fk_gmsg_from FOREIGN KEY (from_user)
+     *             REFERENCES user_information(user_id) ON DELETE CASCADE
+     * ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;}
+     * </pre>
+     * @see #selectGroupMessage(String, String)
+     *
+     *
+     *
+     * @see #deleteGroupMessageFromMySide(String, String)
+     * @see #deleteFromMySide(String, String)
+     *
+     * </div>
+     */
+    public Flux<String> askMessage2DeepSeek(ChatClient client, String groupId, String messageId, String userId) {
+        List<Map<String,Object>> messages = privateMessageMapper.selectGroupMessage(groupId, userId);
+
+        String targetContent = null;
+        StringBuilder context = new StringBuilder();
+
+        for (Map<String,Object> map : messages) {
+            String msgId = String.valueOf(map.get("msg_id"));
+            String contents = String.valueOf(map.get("contents"));
+            String senderName = String.valueOf(map.get("senderName"));
+            if (msgId.equals(messageId)) targetContent = contents;
+            context.append("[").append(msgId).append("] ")
+                    .append(senderName).append(": ")
+                    .append(contents).append("\n");
+        }
+
+        if (targetContent == null || targetContent.isBlank())
+            return Flux.just("未找到该消息，或消息已撤回/已删除。");
+
+        String systemPrompt = """
+            你是群聊消息解答助手。用户会指定一条群聊消息进行提问。
+            请结合以下两方面回答：
+            1. 总结该消息的内容，提炼核心重点；
+            2. 结合群聊上下文，解释该消息的含义或涉及的概念。
+            """;
+        String userPrompt = """
+            群聊上下文如下：
+            %s
+
+            用户提问的目标消息是：
+            [%s] %s
+
+            请解释这条消息的意思，并总结其核心重点。
+            """.formatted(context, messageId, targetContent);
+
+        return client.prompt()
+                .system(systemPrompt)
+                .user(userPrompt)
+                .stream()
+                .content();
+    }
 }

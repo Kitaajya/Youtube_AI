@@ -1707,9 +1707,17 @@ html.yt-consent-lock, html.yt-consent-lock body { overflow: hidden; }
         if (c) { try { document.documentElement.setAttribute('data-consent', c.personalize ? 'personalized' : 'standard'); } catch (e) { } }
     })();
 
+    // IP 属地标签（仿 B 站）：有值才渲染，兼容 snake_case / camelCase 两种返回
+    function ipTag(row) {
+        if (!row) return '';
+        const loc = String(pick(row, 'ip_location', 'ipLocation') || '').trim();
+        if (!loc) return '';
+        return '<span class="yt-ip-tag">IP属地：' + esc(loc) + '</span>';
+    }
+
     return { api, randId, user, requireLogin, logout, esc, pick, mediaUrl, thumb, timeAgo, fmtNum,
         fmtFull, toast, safeFrom, currentPath, FROM_KEY, IC, todayMD, isBirthdayToday, birthdayOf,
-        avatarHtml, myAvatar, refreshMyAvatar, commentEmoji, renderRich,
+        avatarHtml, myAvatar, refreshMyAvatar, commentEmoji, renderRich, ipTag,
         getConsent, openPrivacySettings: () => openConsent(true),
         markSearchable, makeDraggable, isPrivateVideo, markPrivateVideo };})();
 //截止2026/10/16/8:34，我已经修复了通知红点bug，以上的红点bug注释作废

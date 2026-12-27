@@ -1,5 +1,6 @@
 package org.designer.youtube.service;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.designer.youtube.RandomlyCreateID;
@@ -22,6 +23,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class GameCommentService {
     private final GameCommentMapper gameCommentMapper;
+    private final IpLocationService ipLocationService;
 
     // 查某游戏的评论（带当前查看者是否点赞 my_liked / 点赞数 like_count）
     public Result<List<Map<String, Object>>> selectByGame(Long gameId, String viewerId) {
@@ -36,13 +38,15 @@ public class GameCommentService {
     // 写评论：commentId 由前端 YT.randId() 生成 13 位随机串（与项目视频评论一致），
     // 后端不负责生成 ID；gameId 是 game_center 自增的 BIGINT，两者互不干扰。
     // 一级评论 parentId 传 null。
-    public Result<String> insert(String commentId, Long gameId, String userId, String parentId, String contents) {
+    public Result<String> insert(String commentId, Long gameId, String userId, String parentId, String contents,
+                                 HttpServletRequest request) {
         if (userId == null || userId.isBlank()) return Result.fail("请先登录");
         if (commentId == null || commentId.isBlank()) return Result.fail("缺少评论ID");
         if (contents == null || contents.isBlank()) return Result.fail("评论内容不能为空");
         if (contents.length() > 2000) return Result.fail("评论最多 2000 字");
         if (gameCommentMapper.countById(commentId) > 0) return Result.fail("评论ID重复");
-        gameCommentMapper.insert(commentId, gameId, userId, parentId, contents);
+        gameCommentMapper.insert(commentId, gameId, userId, parentId, contents,
+                ipLocationService.resolveFromRequest(request));
         return Result.success("评论成功", commentId);
     }
 

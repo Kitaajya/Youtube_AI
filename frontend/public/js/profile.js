@@ -59,6 +59,8 @@
             const nm = d ? YT.pick(d, 'nickname') : '';
             if (nm) paintIdentity(nm);
             else if (!name) paintIdentity(userId);
+            const chId = $('#ch-id');
+            if (chId) chId.innerHTML = '@' + YT.esc(userId) + YT.ipTag(d);
             // 这个接口本来就带 avatar，顺手画掉，少一次对 select/avatar 的依赖
             const av = d ? YT.pick(d, 'avatar') : '';
             if (av) paintAvatar(av);

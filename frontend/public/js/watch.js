@@ -792,8 +792,7 @@
                 <span class="cmt-like-count">${cLikeCount > 0 ? YT.fmtNum(cLikeCount) : ''}</span>
             </button>
             <span class="op-btn" data-reply="${cid}">回复</span>
-            ${isMine ? `<span class="op-btn" data-edit="${cid}">修改</span>
-                       <span class="op-btn" style="color:var(--danger);" data-del="${cid}">删除</span>` : ''}
+            ${isMine ? `<span class="op-btn" style="color:var(--danger);" data-del="${cid}">删除</span>` : ''}
             ${shieldBtn}
             ${banBtn}
             ${reportBtn}
@@ -1052,7 +1051,7 @@
         <div class="comment${isReply ? ' is-reply' : ''}" data-cid="${YT.esc(cid)}" data-who="${YT.esc(who)}" data-uid="${YT.esc(commentUid)}"${rootAttr}>
             <span class="avatar">${avInner}</span>
             <div class="body">
-                <div class="who">@${YT.esc(who)}<span class="time">${YT.timeAgo(YT.pick(c, 'create_time'))}</span></div>
+                <div class="who">@${YT.esc(who)}<span class="time">${YT.timeAgo(YT.pick(c, 'create_time'))}</span>${YT.ipTag(c)}</div>
                 <div class="text">${YT.markSearchable(YT.pick(c, 'contents'))}${YT.commentEmoji.html(c)}</div>
                 ${opBtns(c, isMine, commentUid)}
                 ${isReply ? '' : `<button class="toggle-replies" data-toggle="${YT.esc(cid)}" hidden></button>`}
@@ -1505,14 +1504,107 @@ window.addEventListener('DOMContentLoaded', () => {
     const panel = document.getElementById('words-panel');
     const statusEl = document.getElementById('words-status');
     const textEl = document.getElementById('words-text');
+    const countEl = document.getElementById('words-count');
     const auditWrap = document.getElementById('words-audit-wrap');
     const auditEl = document.getElementById('words-audit');
     const copyBtn = document.getElementById('btn-words-copy');
+    const toggleBtn = document.getElementById('btn-words-toggle');
     if (!btn || !panel) return;
 
     const MARK_HEAD = '【视频转写文字】';
     const MARK_AUDIT = '【DeepSeek 审核】';
     let lastPlain = '';
+
+    const setStatus = (text, live) => {
+        statusEl.innerHTML = '';
+        if (live) {
+            const dot = document.createElement('span');
+            dot.className = 'wp-live';
+            statusEl.appendChild(dot);
+        }
+        statusEl.appendChild(document.createTextNode(text));
+    };
+
+    // Whisper 输出的短句碎片合并为自然段落：按句末标点或累计字数断段
+    const formatParagraphs = (raw) => {
+        const lines = raw.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        const paragraphs = [];
+        let cur = '';
+        for (const line of lines) {
+            const frag = line.replace(/^[\d\s:.\-\[\]]+/, '').trim();
+            if (!frag) continue;
+            cur += frag;
+            if (/[。！？!?…]$/.test(frag) || cur.length >= 90) {
+                paragraphs.push(cur);
+                cur = '';
+            }
+        }
+        if (cur) paragraphs.push(cur);
+        return paragraphs;
+    };
+
+    const renderParagraphs = (paragraphs, emptyText) => {
+        textEl.innerHTML = '';
+        if (!paragraphs.length) {
+            const span = document.createElement('span');
+            span.className = 'wp-muted';
+            span.textContent = emptyText;
+            textEl.appendChild(span);
+            return;
+        }
+        for (const p of paragraphs) {
+            const el = document.createElement('p');
+            el.textContent = p;
+            textEl.appendChild(el);
+        }
+    };
+
+    // 把 DeepSeek 结论渲染为「合规/违规」徽章 + 理由 + 备注
+    const renderAudit = (text, finished) => {
+        auditEl.innerHTML = '';
+        if (!text.trim()) {
+            const span = document.createElement('span');
+            span.className = 'wp-muted';
+            span.textContent = 'AI 正在审核转写内容…';
+            auditEl.appendChild(span);
+            return;
+        }
+        const verdict = text.match(/结论\s*[：:]\s*[\*\s]*(合规|违规)/);
+        const noteMatch = text.match(/（判定违规：[^\n]*）/);
+        const reasonMatch = text.match(/理由\s*[：:]\s*([\s\S]*)/);
+        const plainReason = text.replace(/（判定违规：[^\n]*）/, '').trim();
+        const reasonText = (reasonMatch ? reasonMatch[1] : '').trim() || (verdict ? '' : plainReason);
+
+        if (verdict) {
+            const badge = document.createElement('div');
+            badge.className = 'wp-verdict ' + (verdict[1] === '违规' ? 'fail' : 'pass');
+            badge.textContent = verdict[1] === '违规' ? '✕ 违规 · 视频已下架' : '✓ 合规 · 审核通过';
+            auditEl.appendChild(badge);
+        }
+        if (reasonText) {
+            const reason = document.createElement('div');
+            reason.className = 'wp-reason';
+            reason.textContent = reasonText.replace(/（判定违规：[^\n]*）/, '').trim();
+            auditEl.appendChild(reason);
+        }
+        if (noteMatch) {
+            const note = document.createElement('div');
+            note.className = 'wp-note';
+            note.textContent = noteMatch[1];
+            auditEl.appendChild(note);
+        }
+        if (!verdict && finished && !auditEl.children.length) {
+            const span = document.createElement('span');
+            span.className = 'wp-muted';
+            span.textContent = plainReason;
+            auditEl.appendChild(span);
+        }
+    };
+
+    toggleBtn.onclick = () => {
+        const expanded = panel.classList.toggle('expanded');
+        toggleBtn.textContent = expanded ? '收起全文' : '展开全文';
+    };
 
     copyBtn.onclick = async () => {
         if (!lastPlain) return YT.toast('暂无可复制的内容');
@@ -1529,28 +1621,35 @@ window.addEventListener('DOMContentLoaded', () => {
         if (!vid) return YT.toast('缺少视频 ID');
 
         panel.hidden = false;
+        panel.classList.remove('expanded');
+        toggleBtn.textContent = '展开全文';
         btn.disabled = true;
         btn.innerHTML = '&#128221; 提取中…';
-        statusEl.textContent = '正在提取文字并审核，首次处理长视频可能需要几分钟…';
-        textEl.textContent = '正在提取文字…';
-        auditEl.textContent = '';
+        setStatus('正在提取语音文字…', true);
+        countEl.textContent = '';
         auditWrap.hidden = true;
+        auditEl.innerHTML = '';
+        renderParagraphs([], '正在提取文字…');
 
         let buf = '';
         let finished = false;
+        const startedAt = Date.now();
         const renderStream = () => {
             const idx = buf.indexOf(MARK_AUDIT);
             const words = (idx >= 0 ? buf.slice(0, idx) : buf)
                 .replace(MARK_HEAD, '').replace(/^\s+|\s+$/g, '');
             const audit = idx >= 0 ? buf.slice(idx + MARK_AUDIT.length).replace(/^\s+/, '') : '';
-            textEl.textContent = words || (finished ? '（未识别出语音文字）' : '正在提取文字…');
+            const paragraphs = formatParagraphs(words);
+            renderParagraphs(paragraphs, finished ? '（未识别出语音文字）' : '正在提取文字…');
+            countEl.textContent = words ? '共 ' + words.replace(/\s/g, '').length + ' 字' : '';
             if (idx >= 0) {
                 auditWrap.hidden = false;
-                auditEl.textContent = audit;
+                renderAudit(audit, finished);
+                setStatus(finished ? '已完成' : '正在 DeepSeek 审核…', !finished);
             }
             lastPlain = words && audit
-                ? words + '\n\n' + MARK_AUDIT + '\n' + audit
-                : (words || audit);
+                ? paragraphs.join('\n') + '\n\n' + MARK_AUDIT + '\n' + audit
+                : (paragraphs.join('\n') || audit);
         };
 
         try {
@@ -1560,19 +1659,40 @@ window.addEventListener('DOMContentLoaded', () => {
             if (!response.ok) throw new Error('HTTP ' + response.status);
             const reader = response.body.getReader();
             const decoder = new TextDecoder('utf-8');
+            let sseBuf = '';
+            // Spring 按 SSE 输出时每个片段是 "data:xxx\n\n"，需按帧剥离 data: 前缀
+            const consumeFrame = (frame) => {
+                if (!frame.trim()) return;
+                const dataLines = frame.split(/\r?\n/)
+                    .filter(l => l.startsWith('data:'))
+                    .map(l => l.slice(5).replace(/^ /, ''));
+                buf += dataLines.length ? dataLines.join('\n') : frame;
+            };
+            const feed = (text) => {
+                sseBuf += text;
+                while (true) {
+                    const m = sseBuf.match(/\r?\n\r?\n/);
+                    if (!m) break;
+                    consumeFrame(sseBuf.slice(0, m.index));
+                    sseBuf = sseBuf.slice(m.index + m[0].length);
+                }
+            };
             while (true) {
                 const { done, value } = await reader.read();
                 if (done) break;
-                buf += decoder.decode(value, { stream: true });
+                feed(decoder.decode(value, { stream: true }));
                 renderStream();
             }
-            buf += decoder.decode();
+            feed(decoder.decode());
+            if (sseBuf.trim()) consumeFrame(sseBuf);
             finished = true;
             renderStream();
-            statusEl.textContent = '已完成';
+            const sec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+            setStatus('已完成 · 用时 ' + sec + ' 秒', false);
         } catch (error) {
-            statusEl.textContent = '失败';
-            textEl.textContent = '提取失败：' + error.message + '（详情见后端 backend/logs/asr.log）';
+            setStatus('失败', false);
+            countEl.textContent = '';
+            renderParagraphs([], '提取失败：' + error.message + '（详情见后端 backend/logs/asr.log）');
         } finally {
             btn.disabled = false;
             btn.innerHTML = '&#128221; 重新提取 / 审核';

@@ -19,7 +19,7 @@ public interface GameCommentMapper {
     // viewerId 为 null/空串时 my_liked 恒为 0
     // DATE_FORMAT 成 ISO 串，避免前端解析 LocalDateTime 时区歧义
     @Select("""
-        SELECT c.comment_id, c.game_id, c.user_id, c.parent_id, c.contents,
+        SELECT c.comment_id, c.game_id, c.user_id, c.parent_id, c.contents, c.ip_location,
                DATE_FORMAT(c.create_time, '%Y-%m-%dT%H:%i:%s') AS create_time,
                u.nickname, u.avatar,
                (SELECT COUNT(*) FROM game_comment_like cl WHERE cl.comment_id = c.comment_id) AS like_count,
@@ -37,14 +37,15 @@ public interface GameCommentMapper {
 
     // 写评论
     @Insert("""
-        INSERT INTO game_comment(comment_id, game_id, user_id, parent_id, contents)
-        VALUES (#{commentId}, #{gameId}, #{userId}, #{parentId}, #{contents})
+        INSERT INTO game_comment(comment_id, game_id, user_id, parent_id, contents, ip_location)
+        VALUES (#{commentId}, #{gameId}, #{userId}, #{parentId}, #{contents}, #{ipLocation})
         """)
     int insert(@Param("commentId") String commentId,
                @Param("gameId") Long gameId,
                @Param("userId") String userId,
                @Param("parentId") String parentId,
-               @Param("contents") String contents);
+               @Param("contents") String contents,
+               @Param("ipLocation") String ipLocation);
 
     // 删评论：只有作者本人能删（userId 作为条件，防止越权删别人的评论）
     // 自引用外键 ON DELETE CASCADE，删父评论时其下回复自动删除

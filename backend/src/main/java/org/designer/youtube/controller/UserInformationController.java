@@ -1,5 +1,6 @@
 package org.designer.youtube.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,23 +34,25 @@ public class UserInformationController {
     @PostMapping("/create/user/account")
     public Result<Map<String, Object>> createNewAccount(@RequestParam String username, @RequestParam String password,
                                                         @RequestParam String nickname, @RequestParam String email,
-                                                        @RequestParam String phone) {
+                                                        @RequestParam String phone,
+                                                        HttpServletRequest request) {
         //Thread.sleep(20000);
         //log.info("恭喜你，领取先知白兑换码！");
         //return Result.success(userInformationService.createNewAccount(username,password,randomlyCreateID.createId(),email,phone))
-        return Result.success(userInformationService.createNewAccount(username, password, nickname, email, phone));
+        return Result.success(userInformationService.createNewAccount(username, password, nickname, email, phone, request));
     }
 
     //登录
     @PostMapping("/login")
     public Result<Map<String, Object>> login(@RequestParam String username, @RequestParam String password,
-                                             @RequestParam String captcha, HttpSession session) {
+                                             @RequestParam String captcha, HttpSession session,
+                                             HttpServletRequest request) {
         // 强制校验验证码，防止绕过前端直接调用登录接口
         String sessionCode = (String) session.getAttribute("captchaCode");
         if (sessionCode == null || !sessionCode.equalsIgnoreCase(captcha))
             return Result.fail("验证码错误或已过期");
         session.removeAttribute("captchaCode");
-        return Result.success(userInformationService.login(username, password));
+        return Result.success(userInformationService.login(username, password, request));
     }
 
     //查看我关注了谁
