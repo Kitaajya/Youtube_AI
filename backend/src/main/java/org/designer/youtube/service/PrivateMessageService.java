@@ -437,12 +437,6 @@ public class PrivateMessageService {
         return privateMessageMapper.selectGroupMessage(groupId, me);
     }
     /**
-     * @since 2026/11/10/21:30
-     * @author Conan Doyle
-     * @功能: 群聊消息软删除：只删"我这边的显示"，群里其他人照常能看到。因为这不是撤回操作
-     * @see #deleteFromMySide(String, String)
-     */
-    /**
      * @since 2026/11/10/21:30（2026/11/14 支持删除他人消息）
      * @author Conan Doyle
      * @功能: 群聊消息软删除：任何群成员都能把任意消息从"自己的视图"里删掉，其他群友照常可见。
