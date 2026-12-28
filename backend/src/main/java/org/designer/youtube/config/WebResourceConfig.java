@@ -9,8 +9,8 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 /**
  * 把存放视频的本地目录，映射成一个可以通过网址访问的路径。
  *
- * 背景：数据库 video.video_path 里存的只是"文件在硬盘上的位置"这段文字，
- * 浏览器不能凭本地路径直接读文件，必须走 http 地址，所以需要这里做一次转发。
+ * 数据库 video.video_path里存的只是"文件在硬盘上的位置"这段文字，
+ * 浏览器不能凭本地路径直接读文件，必须走http地址，所以需要这里做一次转发。
  *
  * 映射效果（以默认配置为例）：
  *   GET http://localhost:8080/videos/abc.mp4
