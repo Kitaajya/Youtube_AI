@@ -1267,7 +1267,7 @@ public interface VideoMapper {
      * @implSpec 本模块将依次实现DeepSeek写入总结、查看视频总结的接口。
      * **/
     @Insert("""
-    INSERT INTO video_ai_summary(id, ai_summary) VALUES(#{id}, #{summary})
+    INSERT IGNORE INTO video_ai_summary(id, ai_summary) VALUES(#{id}, #{summary})
     ON DUPLICATE KEY UPDATE ai_summary = VALUES(ai_summary),
                             update_time = CURRENT_TIMESTAMP
     """)
