@@ -1135,7 +1135,7 @@ public interface VideoMapper {
      * </ul>
      *
      * @since 2026/11/14/23:51
-     * @see #addComment(String, long, String, String, String)
+     * @see #addComment(String, long, String, String, String, String)
      */
     @Insert("""
     INSERT INTO video_comment(comment_id, video_id, user_id, contents, parent_id,
