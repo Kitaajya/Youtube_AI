@@ -1249,4 +1249,31 @@ public interface VideoMapper {
     """)
     int upsertVideoWord(@Param("id") long id, @Param("word") String word);
 
+    /**
+     * @说明: AI总结视频表，点击视频下方的DeepSeek总结，即可让DeepSeek扫描视频中的音频，然后做出总结。
+     * AI总结视频表如下：
+     * <pre>{@code
+     * CREATE TABLE IF NOT EXISTS video_ai_summary (
+     *      id          BIGINT NOT NULL PRIMARY KEY COMMENT '对应 video.id，1:1',
+     *      ai_summary  TEXT NULL COMMENT 'AI 摘要/章节结论',
+     *      model       VARCHAR(64) NOT NULL DEFAULT '' COMMENT '生成模型或提示词版本',
+     *      update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+     *          ON UPDATE CURRENT_TIMESTAMP COMMENT '生成/更新时间',
+     *      CONSTRAINT fk_video_ai_summary_video FOREIGN KEY (id)
+     *          REFERENCES video(id) ON DELETE CASCADE
+     * ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci
+     *     COMMENT='视频 AI 摘要缓存表';}
+     * </pre>
+     * @implSpec 本模块将依次实现DeepSeek写入总结、查看视频总结的接口。
+     * **/
+    @Insert("""
+    INSERT INTO video_ai_summary(id, ai_summary) VALUES(#{id}, #{summary})
+    ON DUPLICATE KEY UPDATE ai_summary = VALUES(ai_summary),
+                            update_time = CURRENT_TIMESTAMP
+    """)
+    int insertAISummary(@Param("id") long id,@Param("summary") String summary);
+    @Select(""" 
+    SELECT ai_summary FROM video_ai_summary WHERE id=#{id}
+    """)
+    List<Map<String,Object>> selectAISummary(@Param("id") long id);
 }
