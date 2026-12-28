@@ -568,4 +568,10 @@ public class VideoController {
     public Flux<String> videosGetWords(@RequestParam long videoId){
         return vs.videosGetWords(videoId);
     }
+
+    /** 调DeepSeek生成视频AI摘要并写入video_ai_summary */
+    @GetMapping("/ai/summary/generate")
+    public Result<Map<String,Object>> generateAISummary(@RequestParam long videoId){
+        return vs.generateAISummary(videoId);
+    }
 }
