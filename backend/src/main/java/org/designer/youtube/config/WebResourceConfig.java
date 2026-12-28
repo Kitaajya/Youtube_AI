@@ -14,9 +14,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
  *
  * 映射效果（以默认配置为例）：
  *   GET http://localhost:8080/videos/abc.mp4
- *     -> 后端返回 D:/videos/Video_Bilibili_Practice/videos/abc.mp4 的文件内容
+ *     ->后端返回D:/videos/Video_Bilibili_Practice/videos/abc.mp4的文件内容
  *
- * 目录与前缀都写在 application.properties 里，换存放位置只改配置，不动代码。
+ * 目录与前缀都写在application.properties里，换存放位置只改配置，不动代码。
  */
 @Slf4j
 @Configuration

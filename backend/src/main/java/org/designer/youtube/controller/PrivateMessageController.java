@@ -257,7 +257,7 @@ public class PrivateMessageController {
         try {
             reg = privateMessageService.uploadUserEmoji(ownerId, fileName, rawName);
         } catch (Exception e) {
-            // 入库异常（唯一键冲突、外键等）也要回收文件，不能只处理 Result.fail
+            //入库异常（唯一键冲突、外键等）也要回收文件，不能只处理Result.fail
             videoFileService.deleteEmojiFile(fileName);
             return Result.fail("上传失败，请稍后重试");
         }

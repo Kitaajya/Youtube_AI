@@ -569,6 +569,12 @@ public class VideoController {
         return vs.videosGetWords(videoId);
     }
 
+    /** 读取视频 AI 摘要（读取缓存，不触发生成） */
+    @GetMapping("/ai/summary")
+    public Result<Map<String,Object>> selectAISummary(@RequestParam long videoId){
+        return vs.selectAISummary(videoId);
+    }
+
     /** 调DeepSeek生成视频AI摘要并写入video_ai_summary */
     @GetMapping("/ai/summary/generate")
     public Result<Map<String,Object>> generateAISummary(@RequestParam long videoId){

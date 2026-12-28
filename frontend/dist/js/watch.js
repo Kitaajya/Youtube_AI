@@ -1699,3 +1699,110 @@ window.addEventListener('DOMContentLoaded', () => {
         }
     };
 });
+
+// =========================================================
+// DeepSeek 视频内容总结（读缓存 /api/video/ai/summary；生成 /api/video/ai/summary/generate）
+// =========================================================
+window.addEventListener('DOMContentLoaded', () => {
+    const btn = document.getElementById('btn-video-summary');
+    const panel = document.getElementById('ai-summary-panel');
+    const statusEl = document.getElementById('ai-summary-status');
+    const textEl = document.getElementById('ai-summary-text');
+    const copyBtn = document.getElementById('btn-ai-summary-copy');
+    const toggleBtn = document.getElementById('btn-ai-summary-toggle');
+    if (!btn || !panel) return;
+
+    const vid = () => new URLSearchParams(location.search).get('id');
+    let lastSummary = '';
+
+    const setStatus = (text, live) => {
+        statusEl.innerHTML = '';
+        if (live) {
+            const dot = document.createElement('span');
+            dot.className = 'wp-live';
+            statusEl.appendChild(dot);
+        }
+        statusEl.appendChild(document.createTextNode(text));
+    };
+
+    const renderSummary = (text) => {
+        lastSummary = text || '';
+        textEl.innerHTML = '';
+        if (!lastSummary) {
+            const span = document.createElement('span');
+            span.className = 'wp-muted';
+            span.textContent = '暂无总结内容';
+            textEl.appendChild(span);
+            return;
+        }
+        for (const raw of lastSummary.split(/\r?\n/)) {
+            const line = raw.trim();
+            if (!line) continue;
+            const p = document.createElement('p');
+            if (/^结论\s*[：:]/.test(line)) p.className = 'wp-note';
+            p.textContent = line;
+            textEl.appendChild(p);
+        }
+    };
+
+    toggleBtn.onclick = () => {
+        const expanded = panel.classList.toggle('expanded');
+        toggleBtn.textContent = expanded ? '收起全文' : '展开全文';
+    };
+
+    copyBtn.onclick = async () => {
+        if (!lastSummary) return YT.toast('暂无可复制的总结');
+        try {
+            await navigator.clipboard.writeText(lastSummary);
+            YT.toast('已复制到剪贴板');
+        } catch (e) {
+            YT.toast('复制失败，请手动选中复制');
+        }
+    };
+
+    btn.onclick = async () => {
+        const id = vid();
+        if (!id) return YT.toast('缺少视频 ID');
+
+        panel.hidden = false;
+        panel.classList.remove('expanded');
+        toggleBtn.textContent = '展开全文';
+        btn.disabled = true;
+        btn.innerHTML = '&#128161; 总结生成中…';
+        setStatus('正在读取转写并交给 DeepSeek 总结，首次可能需要几十秒…', true);
+        textEl.innerHTML = '<span class="wp-muted">AI 正在总结视频内容，请稍候…</span>';
+        const startedAt = Date.now();
+        try {
+            const r = await YT.api.get('/api/video/ai/summary/generate', { videoId: id });
+            if (!r || !r.success) throw new Error((r && r.message) || '生成失败');
+            const summary = String((r.data && r.data.summary) || '');
+            if (!summary) throw new Error('AI 未返回总结内容');
+            renderSummary(summary);
+            const sec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
+            setStatus('已完成 · 用时 ' + sec + ' 秒', false);
+        } catch (e) {
+            setStatus('失败', false);
+            textEl.innerHTML = '';
+            const span = document.createElement('span');
+            span.className = 'wp-muted';
+            span.textContent = '总结失败：' + e.message;
+            textEl.appendChild(span);
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '&#128161; 重新总结';
+        }
+    };
+
+    // 打开播放页时先读缓存，已有总结就直接展示，不重复调 AI
+    const id = vid();
+    if (!id) return;
+    YT.api.get('/api/video/ai/summary', { videoId: id }).then(r => {
+        const s = String((r && r.data && r.data.summary) || '');
+        if (s) {
+            panel.hidden = false;
+            renderSummary(s);
+            setStatus('已缓存的 AI 总结', false);
+            btn.innerHTML = '&#128161; 重新总结';
+        }
+    }).catch(() => { });
+});

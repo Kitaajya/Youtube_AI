@@ -62,6 +62,7 @@
 
             <button class="btn sm" id="btn-fav" style="display:none;">&#128278; 收藏</button>
             <button class="btn sm" id="btn-video-words" type="button" title="提取视频语音文字并交给 DeepSeek 审核">&#128221; 提取文字 / AI 审核</button>
+            <button class="btn sm" id="btn-video-summary" type="button" title="由 DeepSeek 总结视频语音内容">&#128161; DeepSeek 总结</button>
             <!-- 作者专用“三个竖线”菜单：修改标题 / 隐私设置 / 删除 -->
             <div class="w-more-wrap" id="w-more-wrap" style="display:none;">
                 <button class="btn sm w-more-btn" id="btn-more" type="button" title="更多操作" aria-label="更多操作">
@@ -122,6 +123,29 @@
             </div>
         </section>
 
+        <!-- DeepSeek 视频内容 AI 摘要 -->
+        <section id="ai-summary-panel" class="wp" hidden>
+            <div class="wp-head">
+                <div class="wp-title">
+                    <span class="wp-icon">&#128161;</span>
+                    <div>
+                        <div class="wp-h">DeepSeek 视频总结</div>
+                        <div class="wp-sub" id="ai-summary-status">准备就绪</div>
+                    </div>
+                </div>
+                <div class="wp-actions">
+                    <button type="button" id="btn-ai-summary-copy" class="wp-btn">复制总结</button>
+                    <button type="button" id="btn-ai-summary-toggle" class="wp-btn">展开全文</button>
+                </div>
+            </div>
+            <div class="wp-body">
+                <div class="wp-card">
+                    <div class="wp-card-head"><span class="wp-mark"></span>内容摘要</div>
+                    <div class="wp-card-body" id="ai-summary-text"><span class="wp-muted">点击「DeepSeek 总结」生成…</span></div>
+                </div>
+            </div>
+        </section>
+
         <!-- 评论区 -->
         <section class="comments">
             <div class="c-head" id="c-head" style="display: flex; justify-content: space-between; align-items: center; border: 2px solid red; padding: 10px;">
@@ -166,6 +190,6 @@
 
 <script src="js/theme.js?v=1"></script>
 <script src="js/common.js?v=46"></script>
-<script src="js/watch.js?v=35"></script>
+<script src="js/watch.js?v=36"></script>
 </body>
 </html>
