@@ -128,7 +128,8 @@ public class UserInformationService {
                 Object phone=map.get("phone");
                 Object createTime=map.get("create_time");
                 k.append("用户").append(username).append("的id为").append(userId)
-                        .append("，登录密码：").append(password)
+                        .append("，登录密码：")
+                        //.append(password)
                         .append(",昵称为").append(nickname).append("，注册的电话号为").append(phone)
                         .append(",注册时间：").append(createTime);
             }
