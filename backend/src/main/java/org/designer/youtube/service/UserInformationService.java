@@ -143,7 +143,8 @@ public class UserInformationService {
         return client.prompt().system(systemPrompt).user(getK).stream().content();
     }
     /**
-     * 添加nickname审核功能->    int countProhibitedWords(@Param("nickname") String nickname);
+     * @implSpec  添加nickname审核功能
+     * @see #countProhibitedWords(String) 
      * **/
     public int countProhibitedWords(String nickname){
         int k=userInformationMapper.countProhibitedWords(nickname);
