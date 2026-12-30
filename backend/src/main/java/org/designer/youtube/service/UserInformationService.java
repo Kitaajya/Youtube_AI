@@ -123,7 +123,7 @@ public class UserInformationService {
             for(Map<String,Object> map:information){
                 Object userId=map.get("user_id");
                 Object username=map.get("username");
-                Object password=map.get("password");
+                //Object password=map.get("password");
                 Object nickname=map.get("nickname");
                 Object phone=map.get("phone");
                 Object createTime=map.get("create_time");
