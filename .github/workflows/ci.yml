@@ -21,8 +21,14 @@ jobs:
         with:
           java-version: '21'
           distribution: 'temurin'
-          cache: maven
-          cache-dependency-path: backend/pom.xml
+
+      - name: Cache Maven repository
+        uses: actions/cache@v4
+        with:
+          path: .cache/maven/repository
+          key: maven-${{ runner.os }}-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: |
+            maven-${{ runner.os }}-
 
       - name: Compile backend
         working-directory: backend
