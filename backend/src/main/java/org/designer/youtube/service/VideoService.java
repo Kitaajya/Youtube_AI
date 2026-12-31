@@ -1527,6 +1527,15 @@ public class VideoService {
                 .content();
     }
 
+    public Result<Map<String,Object>> sendPictures2VideoComments(String commentId,long videoId,String userId,
+                                                                 String content,String parentId,String commentType,
+                                                                 String pictures,String ipLocation){
+        int k=vm.sendPictures2VideoComments(commentId,videoId,userId,content,parentId,commentType,pictures,ipLocation);
+        if(k==0) return Result.fail("发送图片失败！");
+        return Result.success("发送图片成功！",Map.of("commentId",commentId,
+                "userId",userId,"content",content,
+                "parentId",parentId,"commentType",commentType,"pictures",pictures,"ip",ipLocation));
+    }
 }
 
 
