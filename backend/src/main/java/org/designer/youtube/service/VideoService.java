@@ -1526,7 +1526,15 @@ public class VideoService {
                 .call()
                 .content();
     }
-
+    
+    /**
+     * @since 2026/12/31/09:45
+     * @author Conan Doyle
+     * @说明: 在评论区中发送图片，图片数量>=0。
+     *        多张图片的 URL 用英文逗号拼成 pictures 传入，由 Service 统一校验；
+     *        comment_type 由 Service 推导：image（纯图）/ text_image（图文）/ text（无图）。
+     *        parent_id 有外键，一级评论必须传 null，不能传空串。
+     */
     public Result<Map<String,Object>> sendPictures2VideoComments(String commentId,long videoId,String userId,
                                                                  String content,String parentId,String commentType,
                                                                  String pictures,String ipLocation){
