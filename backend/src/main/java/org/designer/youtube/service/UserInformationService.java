@@ -143,16 +143,20 @@ public class UserInformationService {
         return client.prompt().system(systemPrompt).user(getK).stream().content();
     }
     /**
-     * @implSpec  添加nickname审核功能
-     * @see #countProhibitedWords(String) 
-     * **/
+     * 添加 nickname 审核功能。
+     *
+     * @implSpec 实现需对 nickname 进行敏感词审核，
+     *           具体规则参见 {@link #countProhibitedWords(String)}。
+     * @since 2026/10
+     * @see #countProhibitedWords(String)
+     */
     public int countProhibitedWords(String nickname){
         int k=userInformationMapper.countProhibitedWords(nickname);
         return Math.max(k, 0);
     }
     /**
-     * 修改nickname，
-     *     int editNickname(@Param("newNickname") String newNickname,@Param("userId")String userId);
+     * @implSpec 修改nickname，
+     * @see #editNickname(String, String)
      * **/
     public Result<Map<String,Object>> editNickname(String newNickname,String userId){
         int k=userInformationMapper.editNickname(newNickname,userId);

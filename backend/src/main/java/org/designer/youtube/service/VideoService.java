@@ -222,6 +222,64 @@ public class VideoService {
         sendCommentNotify(commentId, videoId, userId, content, parentId);
         return Result.success();
     }
+
+    /**
+     * 发送带图片的评论（图片数量 >= 0，最多 9 张）。
+     * pictures 为 /videos/cmt_xxx.jpg 格式的 URL，多张用英文逗号分隔，由本方法统一校验后再入库。
+     */
+    /**
+     * @since 2026/12/31/09:45
+     * @author Conan Doyle
+     * @说明: 在评论区中发送图片，图片数量>=0。
+     *        pictures 为 /videos/cmt_xxx.jpg 格式的 URL，多张用英文逗号分隔，由本方法统一校验后入库。
+     */
+    public Result<Map<String,Object>> sendPictures2VideoComments(String commentId, long videoId, String userId,
+                                                                 String content, String parentId, String pictures,
+                                                                 HttpServletRequest request) {
+        if (userId == null || userId.isBlank()) return Result.fail("请先登录");
+        if (commentId == null || commentId.isBlank()) return Result.fail("缺少评论ID");
+        if (vm.countVideo(videoId) == 0) return Result.fail("视频不存在或已被删除");
+        // 视频级屏蔽：被这个视频屏蔽的人不能在这里评论
+        if (vm.countShieldByVideoAndUser(videoId, userId) > 0) {
+            return Result.fail("你已被 UP 主限制，无法评论该视频");
+        }
+        String cleanPictures = normalizeCommentPictures(pictures);
+        if (cleanPictures == null) return Result.fail("图片地址不合法或超过 9 张");
+        String cleanContent = content == null ? "" : content.trim();
+        if (cleanContent.isEmpty() && cleanPictures.isEmpty()) return Result.fail("评论内容或图片不能都为空");
+        String parent = (parentId == null || parentId.isBlank()) ? null : parentId.trim();
+        String commentType = cleanPictures.isEmpty() ? "text"
+                : (cleanContent.isEmpty() ? "image" : "text_image");
+        String ipLocation = ipLocationService.resolveFromRequest(request);
+
+        int k = vm.sendPictures2VideoComments(commentId, videoId, userId, cleanContent, parent,
+                commentType, cleanPictures.isEmpty() ? null : cleanPictures, ipLocation);
+        if (k == 0) return Result.fail("评论失败");
+
+        sendCommentNotify(commentId, videoId, userId,
+                cleanContent.isEmpty() ? "[图片]" : cleanContent, parent);
+        return Result.success("评论成功", Map.of("commentId", commentId, "commentType", commentType));
+    }
+
+    /**
+     * 只接受本服务生成的 /videos/cmt_*. 图片，去重并保证最多 9 张。
+     * 返回 "" 表示纯文字评论，返回 null 表示参数非法。
+     */
+    private String normalizeCommentPictures(String pictures) {
+        if (pictures == null || pictures.isBlank()) return "";
+        List<String> urls = new ArrayList<>();
+        for (String raw : pictures.split(",")) {
+            String p = raw.trim();
+            if (p.isEmpty()) continue;
+            // 只认本服务生成的 cmt_ 文件名，兼容前端传 /videos/cmt_xxx.jpg 或纯文件名
+            String name = p.substring(p.lastIndexOf('/') + 1);
+            if (!name.matches("cmt_[A-Za-z0-9_]+\\.(jpg|jpeg|png|webp|gif)")) return null;
+            String url = "/videos/" + name;
+            if (!urls.contains(url)) urls.add(url);
+        }
+        return urls.size() > VideoFileService.COMMENT_IMAGE_MAX_COUNT ? null : String.join(",", urls);
+    }
+
     //查某条评论下的全部回复（楼中楼）
     public List<Map<String,Object>> selectRepliesByParent(String parentId){
         return vm.selectRepliesByParent(parentId);
@@ -744,16 +802,15 @@ public class VideoService {
             return Result.fail("AI 审核服务未就绪");
         }
 
-        // ---------- 查该视频全部评论（双参版，有 comment_id） ----------
+        //查该视频全部评论（双参版，有 comment_id）
         List<Map<String, Object>> allComments = vm.selectCommentsById(videoId, "");
         if (allComments == null || allComments.isEmpty()) {
             return Result.success("该视频下没有评论，无需审核");
         }
         int total = allComments.size();
 
-        // ---------- 用违禁词表做 SQL 粗筛，只留可疑评论 ----------
-        // 注意：原来 findViolationCommentIds() 不带 video 条件，会把全站评论拉出来，
-        // 不能直接用；这里若没有按 video 过滤的版本，就在 Java 里用 allComments 做匹配。
+        //用违禁词表做 SQL 粗筛，只留可疑评论
+        //注意：原来findViolationCommentIds()不带video条件，会把全站评论拉出来，/不能直接用；这里若没有按video过滤的版本，就在Java里用allComments做匹配。
         List<Map<String, Object>> suspicious = filterSuspiciousByProhibitedWords(videoId, allComments);
         if (suspicious.isEmpty()) {
             log.info("AI 审核 videoId={}：共 {} 条评论，未命中违禁词，跳过 AI 调用", videoId, total);
@@ -1526,7 +1583,7 @@ public class VideoService {
                 .call()
                 .content();
     }
-    
+
     /**
      * @since 2026/12/31/09:45
      * @author Conan Doyle

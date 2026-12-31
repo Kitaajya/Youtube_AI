@@ -9,7 +9,7 @@
     <link rel="stylesheet" href="css/vars.css">
     <script>(function(){try{var s=localStorage.getItem('yt-theme');var d=s==='dark'||(s!=='light'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.setAttribute('data-theme',d?'dark':'light');}catch(e){document.documentElement.setAttribute('data-theme','light');}})();</script>
     <link rel="stylesheet" href="css/dark.css">
-    <link rel="stylesheet" href="css/style.css?v=30">
+    <link rel="stylesheet" href="css/style.css?v=32">
     <link rel="stylesheet" href="css/words.css?v=1">
 </head>
 <body>
@@ -157,9 +157,12 @@
                 <span class="avatar" id="me-av1"></span>
                 <div class="grow">
                     <textarea id="root-content" placeholder="写下你的评论…" rows="2"></textarea>
+                    <div class="cmt-pics-preview" id="root-pics"></div>
                     <div class="cf-btns">
                         <button class="btn" id="root-cancel">取消</button>
                         <button class="btn" id="root-emoji-btn" type="button" data-cmt-emoji-btn title="添加表情">☺ 表情</button>
+                        <button class="btn" id="root-pic-btn" type="button" title="添加图片（最多 9 张，每张 ≤5MB）">🖼 图片</button>
+                        <input type="file" id="root-pic-input" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
                         <button class="btn primary" id="root-submit">评论</button>
                     </div>
                 </div>
@@ -190,6 +193,6 @@
 
 <script src="js/theme.js?v=1"></script>
 <script src="js/common.js?v=46"></script>
-<script src="js/watch.js?v=36"></script>
+<script src="js/watch.js?v=40"></script>
 </body>
 </html>

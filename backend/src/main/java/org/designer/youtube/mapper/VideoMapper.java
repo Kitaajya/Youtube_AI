@@ -323,7 +323,7 @@ public interface VideoMapper {
      //
     @Select("""
     SELECT vc.comment_id, vc.video_id, vc.user_id, vc.contents, vc.parent_id, vc.create_time,
-           vc.comment_type, vc.emoji_id, vc.emoji_owner, vc.ip_location,
+           vc.comment_type, vc.emoji_id, vc.emoji_owner, vc.ip_location, vc.pictures,
            CASE
              WHEN ei.file_name IS NOT NULL THEN CONCAT('/emoji/', ei.file_name)
              WHEN ue.file_name IS NOT NULL AND LEFT(ue.file_name, 6) = 'emoji_' THEN CONCAT('/videos/', ue.file_name)
@@ -378,7 +378,7 @@ public interface VideoMapper {
     //查某条评论下的全部回复（楼中楼）；与主列表一样带出表情评论的 url，否则回复里的表情会渲染成空气泡
     @Select("""
     SELECT vc.comment_id, vc.user_id, vc.contents, vc.create_time,
-           vc.comment_type, vc.emoji_id, vc.emoji_owner, vc.ip_location,
+           vc.comment_type, vc.emoji_id, vc.emoji_owner, vc.ip_location, vc.pictures,
            CASE
              WHEN ei.file_name IS NOT NULL THEN CONCAT('/emoji/', ei.file_name)
              WHEN ue.file_name IS NOT NULL AND LEFT(ue.file_name, 6) = 'emoji_' THEN CONCAT('/videos/', ue.file_name)
@@ -1276,4 +1276,28 @@ public interface VideoMapper {
     SELECT ai_summary FROM video_ai_summary WHERE id=#{id}
     """)
     List<Map<String,Object>> selectAISummary(@Param("id") long id);
+
+    /**
+     * @since 2026/12/31/09:45
+     * @author Conan Doyle
+     * @说明: 在评论区中发送图片，图片数量>=0。
+     *        多张图片的 URL 用英文逗号拼成 pictures 传入，由 Service 统一校验；
+     *        comment_type 由 Service 推导：image（纯图）/ text_image（图文）/ text（无图）。
+     *        parent_id 有外键，一级评论必须传 null，不能传空串。
+     */
+    @Insert("""
+    INSERT IGNORE INTO video_comment(comment_id, video_id, user_id, contents, parent_id,
+                              comment_type, pictures, ip_location)
+    VALUES(#{commentId}, #{videoId}, #{userId}, #{content}, #{parentId},
+           #{commentType}, #{pictures}, #{ipLocation})
+    """)
+    int sendPictures2VideoComments(@Param("commentId")   String commentId,
+                                   @Param("videoId")     long   videoId,
+                                   @Param("userId")      String userId,
+                                   @Param("content")     String content,
+                                   @Param("parentId")    String parentId,
+                                   @Param("commentType") String commentType,
+                                   @Param("pictures")    String pictures,
+                                   @Param("ipLocation")  String ipLocation);
+
 }

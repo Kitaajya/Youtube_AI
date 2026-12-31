@@ -201,6 +201,22 @@ public class VideoController {
                                                  HttpServletRequest request) {
         return vs.addComment(commentId, videoId, userId, content, parentId, request);
     }
+    /** 上传评论配图：落盘到 video.storage.dir，返回 /videos/cmt_xxx 地址 */
+    @PostMapping("/upload/comment/image")
+    public Result<Map<String, Object>> uploadCommentImage(@RequestParam("file") MultipartFile file) {
+        return vfs.uploadCommentImage(file);
+    }
+    /** 发送带图片的评论（pictures 为逗号分隔的 /videos/cmt_xxx URL，可为空） */
+    @PostMapping("/add/pictures/comments")
+    public Result<Map<String, Object>> addPicturesComment(@RequestParam String commentId,
+                                                          @RequestParam long videoId,
+                                                          @RequestParam String userId,
+                                                          @RequestParam(required = false) String content,
+                                                          @RequestParam(required = false) String parentId,
+                                                          @RequestParam(required = false) String pictures,
+                                                          HttpServletRequest request) {
+        return vs.sendPictures2VideoComments(commentId, videoId, userId, content, parentId, pictures, request);
+    }
     //查某条评论下的全部回复（楼中楼）
     @GetMapping("/select/parent/comments")
     public Result<List<Map<String,Object>>>selectRepliesByParent(@RequestParam String parentId){
@@ -579,5 +595,21 @@ public class VideoController {
     @GetMapping("/ai/summary/generate")
     public Result<Map<String,Object>> generateAISummary(@RequestParam long videoId){
         return vs.generateAISummary(videoId);
+    }
+
+    /**
+     * @since 2026/12/31/09:45
+     * @author Conan Doyle
+     * @说明: 在评论区中发送图片，图片数量>=0。
+     *        多张图片的 URL 用英文逗号拼成 pictures 传入，由 Service 统一校验；
+     *        comment_type 由 Service 推导：image（纯图）/ text_image（图文）/ text（无图）。
+     *        parent_id 有外键，一级评论必须传 null，不能传空串。
+     */
+    @PostMapping("/send/comment/picture")
+    public Result<Map<String,Object>> sendPictures2VideoComments(@RequestParam String commentId,@RequestParam long videoId,
+                                                                 @RequestParam String userId,@RequestParam String content,
+                                                                 @RequestParam String parentId,@RequestParam String commentType,
+                                                                 @RequestParam String pictures,@RequestParam String ipLocation){
+        return vs.sendPictures2VideoComments(commentId,videoId,userId,content,parentId,commentType,pictures,ipLocation);
     }
 }

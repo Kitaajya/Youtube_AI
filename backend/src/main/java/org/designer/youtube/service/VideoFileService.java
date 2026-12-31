@@ -1,9 +1,9 @@
 package org.designer.youtube.service;
 
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.designer.youtube.RandomlyCreateID;
-import jakarta.servlet.http.HttpServletRequest;
 import org.designer.youtube.common.Result;
 import org.designer.youtube.mapper.UserInformationMapper;
 import org.designer.youtube.mapper.VideoMapper;
@@ -414,6 +414,43 @@ public class VideoFileService {
         if (!name.startsWith("emoji_")) return;
         Path dir = Paths.get(storageDir).toAbsolutePath().normalize();
         deleteQuietly(dir.resolve(name).normalize());
+    }
+
+    /** 评论配图允许的最大体积与最多张数 */
+    private static final long COMMENT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+    public static final int COMMENT_IMAGE_MAX_COUNT = 9;
+
+    /**
+     * 上传评论配图：与头像/表情共用 video.storage.dir，文件名统一 cmt_ 前缀，
+     * 对外走已映射的 /videos/**；返回 url 供前端预览，提交评论时把 url 传给后端入库。
+     */
+    public Result<Map<String, Object>> uploadCommentImage(MultipartFile file) {
+        if (file == null || file.isEmpty()) return Result.fail("没有收到图片");
+        if (file.getSize() > COMMENT_IMAGE_MAX_BYTES) return Result.fail("评论图片不能超过 5MB");
+
+        String ext = extensionOf(file.getOriginalFilename());
+        if (!isImage(ext)) return Result.fail("评论图片只支持 jpg/png/webp/gif");
+
+        String fileName = "cmt_" + idGen.createId().toLowerCase(Locale.ROOT) + "." + ext;
+        Path dir = Paths.get(storageDir).toAbsolutePath().normalize();
+        Path target = dir.resolve(fileName).normalize();
+        if (!target.startsWith(dir)) return Result.fail("文件名不合法");
+
+        try {
+            Files.createDirectories(dir);
+            try (InputStream in = file.getInputStream()) {
+                Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (IOException e) {
+            log.error("评论配图保存失败: {}", target, e);
+            return Result.fail("图片保存失败：" + e.getMessage());
+        }
+
+        return Result.success("上传成功", Map.of(
+                "fileName", fileName,
+                "url", publicPrefix() + "/" + fileName,
+                "size", file.getSize()
+        ));
     }
 
 }

@@ -1034,6 +1034,99 @@
             YT.toast('网络错误，请稍后重试');
         }
     }
+    // 评论时间：一天以内用相对时间，超过一天显示具体年月日时分
+    const CN_HOURS = ['', '一', '两', '三', '四', '五', '六', '七', '八', '九', '十',
+        '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十',
+        '二十一', '二十二', '二十三'];
+    function commentTimeText(t) {
+        if (!t) return '';
+        const d = new Date(String(t).replace(' ', 'T'));
+        if (isNaN(d)) return String(t);
+        const s = Math.max(0, (Date.now() - d.getTime()) / 1000);
+        if (s < 60) return '刚刚';
+        if (s < 3600) return Math.floor(s / 60) + '分钟前';
+        if (s < 86400) return CN_HOURS[Math.floor(s / 3600)] + '小时前';
+        return YT.fmtFull(t);
+    }
+
+    // ---------- 评论配图灯箱：点击缩略图弹大图，多张可左右 SVG 箭头切换 ----------
+    const LB_ARROW_L = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const LB_ARROW_R = '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const LB_CLOSE = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+    let lbBox = null, lbList = [], lbIndex = 0;
+    function ensureLightbox() {
+        if (lbBox) return lbBox;
+        lbBox = document.createElement('div');
+        lbBox.id = 'cmt-lightbox';
+        lbBox.className = 'cmt-lightbox';
+        lbBox.hidden = true;
+        lbBox.innerHTML = `
+            <button type="button" class="cmt-lb-close" title="关闭 (Esc)" aria-label="关闭">${LB_CLOSE}</button>
+            <button type="button" class="cmt-lb-arrow prev" title="上一张 (←)" aria-label="上一张">${LB_ARROW_L}</button>
+            <img class="cmt-lb-img" alt="评论配图">
+            <button type="button" class="cmt-lb-arrow next" title="下一张 (→)" aria-label="下一张">${LB_ARROW_R}</button>
+            <div class="cmt-lb-count"></div>`;
+        lbBox.addEventListener('click', e => {
+            if (e.target.closest('.cmt-lb-arrow.prev')) { showLightbox(lbIndex - 1); return; }
+            if (e.target.closest('.cmt-lb-arrow.next')) { showLightbox(lbIndex + 1); return; }
+            // 点图片本身不关，点遮罩空白处或关闭按钮才关
+            if (e.target.closest('.cmt-lb-img')) return;
+            closeLightbox();
+        });
+        document.body.appendChild(lbBox);
+        document.addEventListener('keydown', e => {
+            if (!lbBox || lbBox.hidden) return;
+            if (e.key === 'Escape') closeLightbox();
+            else if (e.key === 'ArrowLeft') showLightbox(lbIndex - 1);
+            else if (e.key === 'ArrowRight') showLightbox(lbIndex + 1);
+        });
+        return lbBox;
+    }
+    function showLightbox(i) {
+        if (!lbList.length) return;
+        const n = lbList.length;
+        lbIndex = ((i % n) + n) % n;
+        const box = ensureLightbox();
+        box.querySelector('.cmt-lb-img').src = lbList[lbIndex];
+        box.querySelector('.cmt-lb-count').textContent = n > 1 ? `${lbIndex + 1} / ${n}` : '';
+        const arrows = box.querySelectorAll('.cmt-lb-arrow');
+        arrows.forEach(a => { a.style.display = n > 1 ? '' : 'none'; });
+    }
+    function openLightbox(list, i) {
+        lbList = list;
+        const box = ensureLightbox();
+        box.hidden = false;
+        document.body.style.overflow = 'hidden';
+        showLightbox(i);
+    }
+    function closeLightbox() {
+        if (!lbBox) return;
+        lbBox.hidden = true;
+        lbBox.querySelector('.cmt-lb-img').removeAttribute('src');
+        document.body.style.overflow = '';
+    }
+    // 左键点击缩略图走站内灯箱；Ctrl/中键等仍可新标签打开原图
+    document.addEventListener('click', e => {
+        const a = e.target.closest('.cmt-pics .cmt-pic-item');
+        if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button !== 0) return;
+        e.preventDefault();
+        const group = a.closest('.cmt-pics');
+        const list = String(group.dataset.pics || '').split('|').filter(Boolean);
+        if (!list.length) return;
+        openLightbox(list, Number(a.dataset.picIdx) || 0);
+    });
+
+    // 评论配图：pictures 为逗号分隔的 /videos/cmt_xxx 地址
+    function commentPicsHtml(row) {
+        const raw = String(YT.pick(row, 'pictures') || '').trim();
+        if (!raw) return '';
+        const urls = raw.split(',').map(s => String(YT.mediaUrl(s.trim()))).filter(Boolean);
+        if (!urls.length) return '';
+        return `<div class="cmt-pics" data-pics="${YT.esc(urls.join('|'))}">${urls.map((u, i) =>
+            `<a href="${YT.esc(u)}" class="cmt-pic-item" target="_blank" rel="noopener" data-pic-idx="${i}" title="点击查看大图"><img src="${YT.esc(u)}" alt="评论配图" loading="lazy"></a>`
+        ).join('')}</div>`;
+    }
+
     function item(c, isReply) {
         const cid = String(YT.pick(c, 'comment_id'));
         const who = String(YT.pick(c, 'commenter') || YT.pick(c, 'user_id') || '匿名用户');
@@ -1051,8 +1144,9 @@
         <div class="comment${isReply ? ' is-reply' : ''}" data-cid="${YT.esc(cid)}" data-who="${YT.esc(who)}" data-uid="${YT.esc(commentUid)}"${rootAttr}>
             <span class="avatar">${avInner}</span>
             <div class="body">
-                <div class="who">@${YT.esc(who)}<span class="time">${YT.timeAgo(YT.pick(c, 'create_time'))}</span>${YT.ipTag(c)}</div>
+                <div class="who">@${YT.esc(who)}<span class="time" title="${YT.esc(YT.pick(c, 'create_time'))}">${commentTimeText(YT.pick(c, 'create_time'))}</span>${YT.ipTag(c)}</div>
                 <div class="text">${YT.markSearchable(YT.pick(c, 'contents'))}${YT.commentEmoji.html(c)}</div>
+                ${commentPicsHtml(c)}
                 ${opBtns(c, isMine, commentUid)}
                 ${isReply ? '' : `<button class="toggle-replies" data-toggle="${YT.esc(cid)}" hidden></button>`}
                 <div class="edit-form" style="display:none;"></div>
@@ -1124,29 +1218,82 @@
     $('#root-emoji-btn').addEventListener('click', e => {
         YT.commentEmoji.open(e.currentTarget, row => YT.commentEmoji.setPending(rootForm, row));
     });
+
+    // ---------- 评论配图：逐张上传，URL 存在 pendingPics，发送时一并提交 ----------
+    let pendingPics = [];
+    const rootPics = $('#root-pics');
+    const picInput = $('#root-pic-input');
+    function renderPendingPics() {
+        rootPics.innerHTML = pendingPics.map((u, i) =>
+            `<span class="cmt-pic-thumb"><img src="${YT.esc(u)}" alt="配图"><button type="button" class="cmt-pic-del" data-pic-del="${i}" title="移除">×</button></span>`
+        ).join('');
+    }
+    $('#root-pic-btn').addEventListener('click', () => {
+        if (!YT.requireLogin()) return;
+        picInput.click();
+    });
+    rootPics.addEventListener('click', e => {
+        const btn = e.target.closest('[data-pic-del]');
+        if (!btn) return;
+        pendingPics.splice(Number(btn.dataset.picDel), 1);
+        renderPendingPics();
+    });
+    picInput.addEventListener('change', async () => {
+        const files = Array.from(picInput.files || []);
+        picInput.value = '';
+        for (const f of files) {
+            if (pendingPics.length >= 9) { YT.toast('一条评论最多 9 张图片'); break; }
+            if (!/^image\/(jpeg|png|webp|gif)$/.test(f.type)) { YT.toast('只支持 jpg/png/webp/gif'); continue; }
+            if (f.size > 5 * 1024 * 1024) { YT.toast('每张图片不能超过 5MB'); continue; }
+            const fd = new FormData();
+            fd.append('file', f);
+            try {
+                const r = await YT.api.post('/api/video/upload/comment/image', fd);
+                if (r && r.success && r.data && r.data.url) {
+                    pendingPics.push(r.data.url);
+                    renderPendingPics();
+                } else {
+                    YT.toast((r && r.message) || '图片上传失败');
+                }
+            } catch (err) {
+                YT.toast('图片上传失败：' + (err.message || '网络错误'));
+            }
+        }
+    });
+
     $('#root-cancel').onclick = () => {
         $('#root-content').value = '';
         YT.commentEmoji.setPending(rootForm, null);
+        pendingPics = [];
+        renderPendingPics();
     };
     $('#root-submit').onclick = async () => {
         if (!YT.requireLogin()) return;
         const content = $('#root-content').value.trim();
         const emoji = YT.commentEmoji.getPending(rootForm);
-        if (!content && !emoji) return YT.toast('评论内容不能为空');
+        const pictures = pendingPics.join(',');
+        if (!content && !emoji && !pictures) return YT.toast('评论内容不能为空');
+        if (emoji && pictures) return YT.toast('表情和图片不能同时发送，请二选一');
         const base = { commentId: YT.randId(), videoId: id, userId: currentUserId, content, parentId: null };
-        const r = emoji
-            ? await YT.api.post('/api/video/add/comment/emoji', {
-                ...base, emojiId: emoji.emojiId, emojiOwner: emoji.emojiOwner
-            })
-            : await YT.api.post('/api/video/add/my/comments', base);
+        const r = pictures
+            ? await YT.api.post('/api/video/add/pictures/comments', { ...base, pictures })
+            : emoji
+                ? await YT.api.post('/api/video/add/comment/emoji', {
+                    ...base, emojiId: emoji.emojiId, emojiOwner: emoji.emojiOwner
+                })
+                : await YT.api.post('/api/video/add/my/comments', base);
         if (r.success) {
             $('#root-content').value = '';
             YT.commentEmoji.setPending(rootForm, null);
-            YT.toast('评论成功'); loadComments();
+            pendingPics = [];
+            renderPendingPics();
+            YT.toast('评论成功');
+            loadComments();
+            //判断用户是否 @ 了 DeepSeek
+            if (content.includes('@DeepSeek')) triggerDeepSeekAnswer(id);
+        } else {
+            YT.toast(r.message || '评论失败');
         }
-        //判断用户是否 @ 了 DeepSeek
-        if (content.includes('@DeepSeek')) triggerDeepSeekAnswer(id);
-        else YT.toast(r.message || '评论失败');
     };
     // ================= 新增：触发 AI 回答并流式展示 =================
     async function triggerDeepSeekAnswer(videoId) {
